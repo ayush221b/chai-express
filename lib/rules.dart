@@ -4,9 +4,9 @@ enum Phase { ready, playing, over }
 
 /// Heights are measured from the tabletop in units of one glass.
 class Reading {
-  const Reading(this.x, this.y, this.up, this.speed, this.spin);
+  const Reading(this.x, this.y, this.up, this.speed, this.spin, {this.z = 0});
 
-  final double x, y, up, speed, spin;
+  final double x, y, z, up, speed, spin;
   bool get still => speed < .105 && spin < .17;
   bool get upright => up > .97;
 }
@@ -19,6 +19,7 @@ class _Track {
 /// Only a continuous, settled chain back to the table can earn a point.
 class Round {
   static const halfTable = 2.05;
+  static const halfDepth = 1.25;
   static const radius = .46;
   static const settleSeconds = .38;
   Phase phase = Phase.ready;
@@ -28,25 +29,22 @@ class Round {
   double pile = 0;
   double elapsed = 0;
   double _reload = 0;
-  double _swing = 0;
   final _tracks = <int, _Track>{};
   int _nextId = 0;
 
   bool get loaded => phase != Phase.over && _reload <= 0;
   double get night => math.min(1, score / 7);
 
-  // A long gust and a shorter eddy. Fallen towers lose their wind exposure.
-  static double windAt(int levels, double time) =>
-      math.min(2.4, .105 * levels + .012 * levels * levels) *
-      (.74 * math.sin(time * 1.53) + .26 * math.sin(time * 3.14));
+  // The prevailing direction veers while two gusts beat against each other.
+  static ({double x, double z}) windAt(int levels, double time) {
+    final strength =
+        math.min(2.4, .105 * levels + .012 * levels * levels) *
+        (.74 * math.sin(time * 1.53) + .26 * math.sin(time * 3.14));
+    final bearing = .94 * math.sin(.63 * time);
+    return (x: strength * math.cos(bearing), z: strength * math.sin(bearing));
+  }
 
-  double get wind => windAt(stack, elapsed);
-
-  // A circular arc under a fixed pivot. The tray hangs level in its sling.
-  double get angle => .59 * math.cos(_swing);
-  static const rope = 5.25;
-  double get trayX => rope * math.sin(angle);
-  double get rise => rope * (1 - math.cos(angle));
+  ({double x, double z}) get wind => windAt(stack, elapsed);
 
   int? drop() {
     if (!loaded) return null;
@@ -61,7 +59,6 @@ class Round {
   List<int> update(double dt, Map<int, Reading> bodies) {
     if (phase == Phase.over) return const [];
     elapsed += dt;
-    _swing += dt * (1.62 + .028 * math.min(score, 14));
     _reload -= dt;
     final fallen = <int>[];
     final resting = <int>[];
@@ -89,16 +86,20 @@ class Round {
       final p = bodies[id]!;
       pile = math.max(pile, p.y + .5);
       if (!p.upright) continue;
-      var level = (p.y - .5).abs() < .08 && p.x.abs() <= halfTable + radius
+      var level =
+          (p.y - .5).abs() < .08 &&
+              p.x.abs() <= halfTable + radius &&
+              p.z.abs() <= halfDepth + radius
           ? 1
           : 0;
       for (final lower in resting) {
         final q = bodies[lower]!;
         if (q.y >= p.y) break;
         final base = _tracks[lower]!.level;
+        final dx = p.x - q.x, dz = p.z - q.z;
         if (base > 0 &&
             (p.y - q.y - 1).abs() < .1 &&
-            (p.x - q.x).abs() < 2 * radius) {
+            dx * dx + dz * dz < 4 * radius * radius) {
           level = math.max(level, base + 1);
         }
       }

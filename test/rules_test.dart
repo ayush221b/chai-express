@@ -1,4 +1,5 @@
 import 'package:chai_tower/framing.dart';
+import 'package:chai_tower/physics.dart';
 import 'package:chai_tower/rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -76,7 +77,7 @@ void main() {
         hasLength(8),
       );
       expect(game.lives, 0);
-      expect(game.wind, 0);
+      expect(game.wind, (x: 0.0, z: 0.0));
       expect(game.night, 1);
       expect(game.score, 8);
       expect(game.stack, 0);
@@ -102,16 +103,32 @@ void main() {
         final f = Framing(lift, aspect);
         expect(f.project(lift + 5.85, 0), greaterThan(0));
         expect(f.project(lift, 0), lessThan(1));
-        expect(aspect * f.height, greaterThan(2 * (Round().trayX + .8)));
+        expect(aspect * f.height, greaterThan(2 * (Pendulum.reach + .8)));
       }
     }
   });
 
   test('wind grows with height, reverses and is bounded', () {
-    expect(Round.windAt(0, 1), 0);
-    expect(Round.windAt(6, 1), greaterThan(Round.windAt(2, 1)));
-    expect(Round.windAt(6, 3), isNegative);
-    expect(Round.windAt(100, 1).abs(), lessThanOrEqualTo(2.4));
+    expect(Round.windAt(0, 1), (x: 0.0, z: 0.0));
+    expect(Round.windAt(6, 1).x, greaterThan(Round.windAt(2, 1).x));
+    expect(Round.windAt(6, 3).x, isNegative);
+    expect(Round.windAt(6, 1).z, isPositive);
+    expect(Round.windAt(6, 3).z, isNegative);
+    final gust = Round.windAt(100, 1);
+    expect(gust.x * gust.x + gust.z * gust.z, lessThanOrEqualTo(2.4 * 2.4));
+  });
+
+  test('a support must be nearby in depth as well as across the table', () {
+    final game = Round();
+    game.drop();
+    game.update(2, {0: base});
+    game.drop();
+    game.update(2, {0: base, 1: const Reading(.5, 1.5, 1, 0, 0, z: .8)});
+    expect(game.stack, 1);
+    game.update(2, {0: base, 1: const Reading(.5, 1.5, 1, 0, 0, z: .2)});
+    expect(game.stack, 2);
+    game.update(2, {0: const Reading(0, .5, 1, 0, 0, z: 2)});
+    expect(game.stack, 0);
   });
 
   test('one clink per impact, with independent contact pairs', () {

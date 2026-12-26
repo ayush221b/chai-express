@@ -1,11 +1,10 @@
 import 'dart:math' as math;
 import 'dart:ui' show Color;
 
-import 'package:flutter_scene/physics.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart';
 
-import 'rules.dart';
+import 'physics.dart';
 
 // Stylized preset from flutter_scene-looks. A warm key picks out the brass.
 void lightRooftop(Scene scene) {
@@ -289,20 +288,27 @@ class Sling {
     _piece(tray, _circle(.086, .19), m.brass, y: 1.55, z: -.25);
     _piece(
       rope,
-      _circle(.039, Round.rope, sides: 10),
+      _circle(.039, Pendulum.length, sides: 10),
       m.cord,
-      y: Round.rope / 2,
+      y: Pendulum.length / 2,
     );
     tray.add(rope);
+    swivel.add(tray);
+    pendulum.bob.add(swivel);
   }
 
-  final tray = Node()..addComponent(RigidBody(type: BodyType.kinematic));
+  final pendulum = Pendulum();
+  final swivel = Node();
+  final tray = Node();
   final rope = Node()..position = Vector3(0, 1.57, -.25);
   late final Node cargo;
 
-  void move(Round game, double lift) {
-    tray.position = Vector3(game.trayX, 3.86 + lift + game.rise, 0);
-    rope.rotation = Quaternion.axisAngle(Vector3(0, 0, 1), game.angle);
-    cargo.visible = game.loaded;
+  // The tray hangs level below a swivel at the end of the swinging rope.
+  void sync(double lift, bool loaded) {
+    final swing = pendulum.bob.rotation;
+    swivel.rotation = swing.inverted();
+    tray.position = Vector3(0, lift - 1.57, .25);
+    rope.rotation = swing;
+    cargo.visible = loaded;
   }
 }

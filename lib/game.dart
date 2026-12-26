@@ -24,8 +24,8 @@ class Game extends ChangeNotifier {
     for (final side in [-1, 1]) {
       scene.add(models.planter(side, 4.76));
     }
-    scene.add(sling.tray);
-    sling.move(round, 0);
+    scene.add(sling.pendulum.bob);
+    sling.sync(0, true);
     _events = world.collisions.listen(_contact);
   }
 
@@ -70,8 +70,8 @@ class Game extends ChangeNotifier {
     final id = round.drop();
     if (id == null) return;
     final glass = Glass();
-    final p = sling.tray.position;
-    final node = glass.spawn(p.x, p.y + .59)..add(models.glass());
+    final p = sling.cargo.globalTransform.getTranslation();
+    final node = glass.spawn(p.x, p.y, z: p.z)..add(models.glass());
     scene.add(node);
     _glasses[id] = glass;
     _ids[node] = id;
@@ -87,7 +87,7 @@ class Game extends ChangeNotifier {
     _impacts = Impacts();
     _lift = _target = _lowerDelay = _night = 0;
     sound.wind(0);
-    sling.move(round, 0);
+    sling.sync(0, true);
     notifyListeners();
   }
 
@@ -119,11 +119,12 @@ class Game extends ChangeNotifier {
   void tick(Duration elapsed, double delta) {
     final dt = delta.clamp(0.0, .085);
     final previous = (round.score, round.lives);
+    final wind = round.wind;
     for (final g in _glasses.values) {
-      g.wind = round.wind * (g.node.position.y > _target + .65 ? 1 : .09);
+      g.wind = wind;
     }
     scene.update(dt);
-    gust.value = (round.wind * 30).round() / 30;
+    gust.value = (wind.x * 30).round() / 30;
     final samples = _glasses.map((i, g) => MapEntry(i, g.read()));
     for (final id in round.update(dt, samples)) {
       _remove(id);
@@ -142,7 +143,7 @@ class Game extends ChangeNotifier {
       climb: (_lift * 50).round() / 50,
     );
     scene.directionalLight?.intensity = 3.2 - .86 * _night;
-    sling.move(round, _lift);
+    sling.sync(_lift, round.loaded);
     if (previous != (round.score, round.lives)) {
       if (round.score > best) {
         best = round.score;
