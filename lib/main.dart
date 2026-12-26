@@ -6,7 +6,6 @@ import 'package:flutter_scene/scene.dart' show Scene, SceneView;
 import 'package:flutter_scene_rapier/flutter_scene_rapier.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'dubai.dart';
 import 'game.dart';
 import 'hud.dart';
 import 'rules.dart';
@@ -115,14 +114,6 @@ class _RooftopState extends State<Rooftop> {
           return Stack(
             fit: StackFit.expand,
             children: [
-              RepaintBoundary(
-                child: ValueListenableBuilder(
-                  valueListenable: g.sky,
-                  builder: (_, s, _) =>
-                      CustomPaint(painter: Dubai(s.night, s.climb)),
-                ),
-              ),
-              RepaintBoundary(child: CustomPaint(painter: Gust(g.gust))),
               IgnorePointer(
                 child: SceneView(
                   g.scene,

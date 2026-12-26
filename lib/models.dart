@@ -208,7 +208,7 @@ class Models {
   }
 
   Node planter(int side, double x) {
-    final n = Node()..position = Vector3(side * x, -1.95, -1.5);
+    final n = Node()..position = Vector3(side * x, -2.4, -1.5);
     _piece(
       n,
       _turn([.35, 0, .4, .1, .55, .78, .59, .81, .59, .93, .54, .95]),

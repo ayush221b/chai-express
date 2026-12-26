@@ -101,7 +101,13 @@ void main() {
     for (final aspect in [.42, 1.0, 1.6, 2.2]) {
       for (final lift in [0.0, 3.0, 7.0, 12.0, 35.0]) {
         final f = Framing(lift, aspect);
-        expect(f.project(lift + 5.85, 0), greaterThan(0));
+        expect(f.project(lift + 4.95, 0), greaterThan(.14));
+        for (final side in [-1, 1]) {
+          expect(
+            f.project(lift + 5.85, 0, x: side * Pendulum.reach),
+            greaterThan(0),
+          );
+        }
         expect(f.project(lift, 0), lessThan(1));
         expect(aspect * f.height, greaterThan(2 * (Pendulum.reach + .8)));
       }

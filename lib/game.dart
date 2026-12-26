@@ -7,13 +7,12 @@ import 'package:flutter_scene/scene.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vector_math/vector_math.dart';
 
+import 'dubai.dart';
 import 'framing.dart';
 import 'models.dart';
 import 'physics.dart';
 import 'rules.dart';
 import 'sound.dart';
-
-typedef Sky = ({double night, double climb});
 
 class Game extends ChangeNotifier {
   Game(this._prefs) : best = _prefs?.getInt('best') ?? 0 {
@@ -21,9 +20,7 @@ class Game extends ChangeNotifier {
     lightRooftop(scene);
     table.add(models.table()..position = Vector3(0, .15, 0));
     scene.add(table);
-    for (final side in [-1, 1]) {
-      scene.add(models.planter(side, 4.76));
-    }
+    dubai.mount(scene, models);
     scene.add(sling.pendulum.bob);
     sling.sync(0, true);
     _events = world.collisions.listen(_contact);
@@ -36,8 +33,7 @@ class Game extends ChangeNotifier {
   final models = Models();
   late final sling = Sling(models);
   final sound = Sound();
-  final gust = ValueNotifier<double>(0);
-  final sky = ValueNotifier<Sky>((night: 0, climb: 0));
+  final dubai = Dubai();
   late final StreamSubscription<CollisionEvent> _events;
   final _glasses = <int, Glass>{};
   final _ids = <Node, int>{};
@@ -106,12 +102,17 @@ class Game extends ChangeNotifier {
   Camera camera(double aspect) {
     final f = Framing(_lift, aspect);
     final aim = f.aim;
+    dubai.frame(f, _lift);
     return OrthographicCamera(
       projection: OrthographicProjection(
         size: OrthographicSize.height(f.height),
-        far: 50,
+        far: 100 + f.height * 3,
       ),
-      position: Vector3(0, aim + Framing.elevation, Framing.distance),
+      position: Vector3(
+        Framing.distance * math.sin(Framing.yaw),
+        aim + Framing.elevation,
+        Framing.distance * math.cos(Framing.yaw),
+      ),
       target: Vector3(0, aim, 0),
     );
   }
@@ -124,7 +125,6 @@ class Game extends ChangeNotifier {
       g.wind = wind;
     }
     scene.update(dt);
-    gust.value = (wind.x * 30).round() / 30;
     final samples = _glasses.map((i, g) => MapEntry(i, g.read()));
     for (final id in round.update(dt, samples)) {
       _remove(id);
@@ -138,11 +138,7 @@ class Game extends ChangeNotifier {
     }
     _lift += (_target - _lift) * (1 - math.exp(-5 * dt));
     _night += (round.night - _night) * (1 - math.exp(-2.5 * dt));
-    sky.value = (
-      night: (_night * 120).round() / 120,
-      climb: (_lift * 50).round() / 50,
-    );
-    scene.directionalLight?.intensity = 3.2 - .86 * _night;
+    dubai.update(scene, _night, wind, round.elapsed);
     sling.sync(_lift, round.loaded);
     if (previous != (round.score, round.lives)) {
       if (round.score > best) {
@@ -161,8 +157,6 @@ class Game extends ChangeNotifier {
     scene.root.removeAll();
     scene.root.removeComponent(world);
     scene.dispose();
-    sky.dispose();
-    gust.dispose();
     super.dispose();
   }
 }
