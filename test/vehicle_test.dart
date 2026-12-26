@@ -87,6 +87,23 @@ void main() {
     expect(van.node.up.y, greaterThan(.94));
     expect(track.lost, isEmpty);
   });
+  test('recovering under throttle keeps the fresh load', () async {
+    track.run(2, {Control.gas});
+    for (final g in track.glasses) {
+      track.root.remove(g.node);
+    }
+    track.glasses.clear();
+    van.reset(Vector3(6, Van.rideHeight, 65), 0);
+    for (var i = 0; i < 6; i++) {
+      final g = Glass()..load(van, i);
+      track.glasses.add(g);
+      track.root.add(g.node);
+    }
+    await Future<void>.delayed(Duration.zero);
+    track.run(2, {Control.gas});
+    expect(track.lost, isEmpty);
+    expect(track.glasses.every((g) => g.node.up.y > .95), isTrue);
+  });
   test('hard turn sends real glass bodies out of the tray', () {
     track.run(3, {Control.gas});
     expect(track.lost, isEmpty);

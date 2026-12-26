@@ -199,7 +199,7 @@ class _HudState extends State<Hud> {
                 ],
               ),
             ),
-            if (!compact && !narrow)
+            if (!compact && !narrow && !controls)
               Positioned(
                 left: pad,
                 bottom: pad,
@@ -223,7 +223,7 @@ class _HudState extends State<Hud> {
               Positioned(
                 left: pad,
                 right: pad,
-                bottom: compact ? 58 : 86,
+                bottom: compact || narrow ? 58 : pad,
                 child: Center(
                   child: _plate(
                     Text(

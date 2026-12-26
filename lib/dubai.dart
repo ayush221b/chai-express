@@ -7,6 +7,7 @@ import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart';
 
 import 'models.dart';
+import 'orders.dart';
 import 'vehicle.dart';
 
 Vector4 rgb(int hex) => Color(0xff000000 | hex).toLinearRgba();
@@ -74,7 +75,7 @@ class Dubai {
     (_) => Node()
       ..addComponent(
         PointLightComponent(
-          PointLight(color: Vector3(1, .54, .18), intensity: 185, range: 17),
+          PointLight(color: Vector3(1, .54, .18), intensity: 118, range: 17),
         ),
       ),
   );
@@ -82,7 +83,7 @@ class Dubai {
   final _water = WaterSurfaceComponent();
   final _sky = GradientSkySource(
     zenithColor: Vector3(.002, .005, .036),
-    horizonColor: Vector3(.104, .077, .19),
+    horizonColor: Vector3(.049, .051, .132),
     sunColor: Vector3(2, 1.63, .78),
     sunSharpness: 1400,
   );
@@ -112,6 +113,7 @@ class Dubai {
     _creek(models);
     _shops();
     _stall();
+    _customers();
     _jumps();
     for (final (i, c) in [0xf5825d, 0x28b3c3, 0xffc549, 0xc7d3fb].indexed) {
       final car = Taxi(i);
@@ -166,7 +168,7 @@ class Dubai {
   void _roads() {
     // One continuous collision plane under the bridge decks.
     _wall(0, -.5, 0, 245, 1, 232);
-    const road = 0x49516a;
+    const road = 0x363d56;
     _stone.piece(road, 0, -.36, 41, 236, .72, 142);
     _stone.piece(road, 0, -.36, -88, 236, .72, 48);
     for (final s in [-1.0, 1.0]) {
@@ -453,6 +455,30 @@ class Dubai {
     }
   }
 
+  void _customers() {
+    for (final (i, goal) in customers.indexed) {
+      final x = goal.x + 2.95, z = goal.z;
+      final shirt = [0x20c6c6, 0xeb6256, 0xffdd67][i % 3];
+      _stone.piece(shirt, x, 1.04, z, .56, .86, .37);
+      for (final side in [-1, 1]) {
+        _stone.piece(0x25203b, x + side * .15, .34, z, .23, .68, .29);
+        _stone.piece(
+          0xce774a,
+          x + side * .37,
+          1.21 + side * .21,
+          z,
+          .18,
+          .65,
+          .21,
+          roll: -.21,
+        );
+      }
+      _stone.piece(0xd49060, x, 1.68, z, .47, .49, .43);
+      _stone.piece(0x292338, x, 1.91, z, .52, .18, .49);
+      _lit.piece(shirt, x, 1.98, z, .55, .09, .55);
+    }
+  }
+
   void _stall() {
     const x = 10.5, z = 86.0;
     _wall(x, 1.6, z, 2.4, 3.2, 5.25);
@@ -479,6 +505,24 @@ class Dubai {
   }
 
   void _skyline() {
+    _stone.piece(0x1e2c47, 0, -5.4, 0, 760, 1, 760);
+    for (var i = 0; i < 120; i++) {
+      final a = math.pi * i / 60;
+      final r = 153 + 14 * math.sin(i * 27.0);
+      final x = math.sin(a) * r, z = math.cos(a) * r;
+      final h = 6 + (i * 7 % 13).toDouble();
+      _stone.piece(0x263857, x, h / 2 - 5, z, 7.3, h, 10, yaw: a);
+      _lit.piece(
+        i.isEven ? _amber : _teal,
+        x,
+        h - 5,
+        z,
+        7.5,
+        .16,
+        10.2,
+        yaw: a,
+      );
+    }
     for (var i = 0; i < 66; i++) {
       final a = i * 2 * math.pi / 66;
       final r = 184 + _rng.nextDouble() * 32,
@@ -489,10 +533,10 @@ class Dubai {
       _stone.piece(
         i.isEven ? 0x353554 : 0x304569,
         x,
-        h / 2 - 1,
+        h / 2 - 3,
         z,
         w,
-        h,
+        h + 4,
         w,
         yaw: a,
       );
@@ -525,14 +569,14 @@ class Dubai {
     }
     // Setbacks wrap around the tapering spire, visible from all approaches.
     for (var i = 0; i < 13; i++) {
-      final w = 22 - i * 1.61, y = i * 9.0, x = -33 + i * .45;
-      _stone.piece(0x47789d, x, y + 4.5, -159, w, 9, w * .85);
+      final w = 22 - i * 1.61, y = i * 9.0, x = -46 + i * .45;
+      _stone.piece(0x47789d, x, y + 4.5, -291, w, 9, w * .85);
       for (var k = 0; k < 4; k++) {
         _lit.piece(
           k == 0 ? 0xffb959 : 0x86bedb,
           x,
           y + 1 + k * 2,
-          -159,
+          -291,
           w + .19,
           .29,
           w * .85 + .19,
@@ -543,15 +587,15 @@ class Dubai {
         0xffedb6,
         x + w * .5,
         y + 4.5,
-        -159 + w * .42,
+        -291 + w * .42,
         .37,
         9,
         .36,
         gain: 2,
       );
     }
-    _lit.piece(0xffd496, -27.6, 128, -159, .65, 22, .65, gain: 3);
-    _lit.piece(0xff3311, -27.6, 139, -159, 1.12, 1.12, 1.12, gain: 6);
+    _lit.piece(0xffd496, -40.6, 128, -291, .65, 22, .65, gain: 3);
+    _lit.piece(0xff3311, -40.6, 139, -291, 1.12, 1.12, 1.12, gain: 6);
     for (var i = 0; i < 320; i++) {
       final a = _rng.nextDouble() * 2 * math.pi;
       _lit.piece(
@@ -569,9 +613,9 @@ class Dubai {
 
   void _jumps() {
     for (final (x, z, a) in [
-      (-101.0, 49.0, .22),
-      (101.0, 31.0, -.24),
-      (-5.0, 37.0, -.18),
+      (-106.0, 49.0, .22),
+      (106.0, 31.0, -.24),
+      (0.0, 37.0, -.18),
     ]) {
       final y = 4.5 * math.sin(a.abs()) - .27;
       _wall(x, y, z, 6, .54, 9, pitch: a);
@@ -610,12 +654,13 @@ class Dubai {
   }
 }
 
-/// A constant-speed rounded block route. Kinematic targets are advanced
+/// A rounded block route. Kinematic targets are advanced
 /// before the body's fixedUpdate so Rapier sees the actual lane velocity.
 class Taxi extends Component {
-  Taxi(this.index) : _distance = [63.0, 240.0, 87.0, 285.0][index];
+  Taxi(this.index) : _distance = [270.0, 135.0, 53.0, 285.0][index];
   final int index;
   double _distance;
+  double braking = 0;
   Node spawn() {
     final n = Node()
       ..addComponent(this)
@@ -627,30 +672,48 @@ class Taxi extends Component {
 
   @override
   void fixedUpdate(double fixedDt) {
-    _distance += (10 + index) * fixedDt;
+    braking = math.max(0, braking - fixedDt);
+    _distance += (10 + index) * fixedDt * (1 - braking);
     _place(node);
   }
 
   void _place(Node n) {
-    final cx = index < 2 ? -53.0 : 53.0, cz = index.isEven ? 50.0 : -50.0;
-    const radius = 14.0;
-    // Clockwise, keeping to the right of the center line.
-    final edges = [(42.0, 39.0), (-42.0, 39.0), (-42.0, -39.0), (42.0, -39.0)];
+    // Three clockwise local routes plus an outer loop. Keep clear of
+    // the stall, the island and the jumps in the middle of the streets.
+    final outer = index == 2;
+    final cx = outer
+        ? 0.0
+        : index < 2
+        ? -53.0
+        : 53.0;
+    final cz = outer
+        ? 0.0
+        : index == 0
+        ? 50.0
+        : -50.0;
+    const radius = 12.0;
+    final w = (outer ? 106 : 53) - 5.8 - radius,
+        h = (outer ? 100 : 50) - 5.8 - radius;
+    final edges = [(w, h), (-w, h), (-w, -h), (w, -h)];
     const quarter = radius * math.pi / 2;
-    var t = _distance % (4 * (quarter + 81));
+    var t = _distance % (4 * (quarter + w + h));
     for (var i = 0; i < 4; i++) {
       final (x, z) = edges[i];
       final a = i * math.pi / 2;
-      final side = i.isEven ? 84.0 : 78.0;
+      final side = 2 * (i.isEven ? w : h);
       if (t < quarter + side) {
         final angle = a + math.min(quarter, t) / radius;
         final along = math.max(0.0, t - quarter);
+        final px = cx + x + math.cos(angle) * radius - math.sin(angle) * along;
+        final pz = cz + z + math.sin(angle) * radius + math.cos(angle) * along;
+        double rise = 0;
+        if (px.abs() > 97) {
+          for (final bump in [-17, 66, 71]) {
+            rise = math.max(rise, .16 - .08 * (pz - bump).abs());
+          }
+        }
         n
-          ..position = Vector3(
-            cx + x + math.cos(angle) * radius - math.sin(angle) * along,
-            0,
-            cz + z + math.sin(angle) * radius + math.cos(angle) * along,
-          )
+          ..position = Vector3(px, rise, pz)
           ..rotation = Quaternion.axisAngle(Vector3(0, 1, 0), math.pi - angle);
         return;
       }

@@ -37,12 +37,12 @@ class Game extends ChangeNotifier {
   late final StreamSubscription<CollisionEvent> _events;
   final cargo = <int, Glass>{};
   final _all = <Node>{};
-  var run = Run();
+  var run = Run()..update(0, stall.x, stall.z);
   int best;
   double time = 0, _lastClink = -1, _lastCrash = -1, _refresh = 0;
   Event? message;
   double flash = 0;
-  Vector3 get _start => Vector3(stall.x, .7, stall.z);
+  Vector3 get _start => Vector3(stall.x, Van.rideHeight, stall.z);
   Vector3 get position => van.node.position;
   int get distance => run.distance(position.x, position.z).round();
   double get direction =>
@@ -61,6 +61,8 @@ class Game extends ChangeNotifier {
     if ((e.nodeA == van.node || e.nodeB == van.node) &&
         force > 110 &&
         time - _lastCrash > .24) {
+      final other = e.nodeA == van.node ? e.nodeB : e.nodeA;
+      other.getComponent<Taxi>()?.braking = .93;
       _lastCrash = time;
       chase.shake.addTrauma((force / 800).clamp(.22, .85));
       sound.play(Effect.impact);
@@ -68,7 +70,6 @@ class Game extends ChangeNotifier {
   }
 
   void _load() {
-    run.update(0, stall.x, stall.z);
     for (final i in run.aboard) {
       final g = Glass()..load(van, i);
       scene.add(g.node..add(models.glass()));
@@ -117,8 +118,8 @@ class Game extends ChangeNotifier {
     final vertical = (p.x - x).abs() <= (p.z - z).abs();
     // Stay on the current street, avoiding the island, bumps and ramps.
     final safe = vertical
-        ? Vector3(x + 5.8, .78, p.z.clamp(-98.0, 98.0))
-        : Vector3(p.x.clamp(-104.0, 104.0), .78, z + 5.8);
+        ? Vector3(x + 5.8, Van.rideHeight, p.z.clamp(-98.0, 98.0))
+        : Vector3(p.x.clamp(-104.0, 104.0), Van.rideHeight, z + 5.8);
     if (vertical && x != 0) {
       for (final hazard in [49, 66, 71, -17]) {
         if ((safe.z - hazard).abs() < 6) safe.z = hazard - 8.0;
@@ -142,7 +143,7 @@ class Game extends ChangeNotifier {
     _all.clear();
     cargo.clear();
     van.reset(_start, 0);
-    run = Run();
+    run = Run()..update(0, stall.x, stall.z);
     flash = time = 0;
     message = null;
     chase.yaw = 0;

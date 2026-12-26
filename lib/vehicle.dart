@@ -34,7 +34,9 @@ class Glass {
     ..addComponent(box(.45, .62, .45, friction: 1.1, density: 4));
 
   void load(Van van, int slot) {
-    final offset = Vector3((slot % 3 - 1) * .6, .61, .36 + (slot ~/ 3) * .89);
+    // 26 cm deck + 31 cm half-height. Even a 4 cm drop during a
+    // full-throttle reset can pitch the back row over the lip.
+    final offset = Vector3((slot % 3 - 1) * .6, .571, .36 + (slot ~/ 3) * .89);
     node
       ..position = van.node.globalTransform.transformed3(offset)
       ..rotation = van.node.rotation;
@@ -52,6 +54,8 @@ class Glass {
 enum Control { gas, reverse, left, right, brake, look }
 
 class Van extends Component {
+  // Equilibrium height of the loaded chassis.
+  static const rideHeight = .684;
   final body = RigidBody(ccdEnabled: true, angularDamping: .55);
   final buttons = <Control>{};
   double steer = 0, speed = 0, slide = 0, upsideDown = 0, shock = 0;

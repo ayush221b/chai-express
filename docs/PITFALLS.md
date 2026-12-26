@@ -148,3 +148,28 @@ I removed the cargo for this test and required forward progress on the
 first step. The empty van reached z = −3.089, the wall face minus the
 half-length of the chassis, then rebounded. The test now checks both
 arrival and containment. No official skill covers CCD or this test trap.
+
+## 13. A full-throttle reset threw out the back row
+
+In Chrome I pressed R at 17 m/s with W held. The new load pitched
+backwards and the count went from six to three on a straight road. I
+reproduced it in a headless test that drives, replaces the cargo during
+recovery and keeps accelerating for two seconds. The same slots (3, 4,
+5) still failed after I moved the chassis from 0.78 to its loaded ride
+height of 0.684 m.
+
+The collider bottoms started 4 cm above the deck. While they fell, the
+van accelerated out from under them. Placing the centers at 0.571 m in
+the van frame (0.26 deck + 0.31 half-height + 1 mm clearance) passed
+at both chassis heights. They still come loose on a handbrake turn.
+No official skill covered moving-platform cargo.
+
+## 14. A taxi drove through a ramp
+
+Reviewing successive Chrome captures of a skid showed a taxi roof
+sticking through the jump. The route moved a kinematic target through
+a fixed collider. The solver can't steer a prescribed path around a
+fixed ramp. I moved the jumps to the center, separated traffic into lanes
+5.8 m from the center line and included the speed bumps in the height
+of the routes. Cars briefly brake on van contact. The kit skill describes
+steering and character controllers, but doesn't cover kinematic traffic.

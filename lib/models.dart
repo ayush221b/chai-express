@@ -13,11 +13,12 @@ void lightStreets(Scene scene) {
     colorGradingEnabled: true,
     saturation: 1.12,
     contrast: 1.02,
-    brightness: 1.05,
+    exposure: .82,
+    brightness: .96,
     temperature: 0,
     bloomEnabled: true,
     bloomThreshold: .9,
-    bloomIntensity: .19,
+    bloomIntensity: .15,
     bloomScatter: .8,
     vignetteEnabled: true,
     vignetteIntensity: .2,
@@ -25,7 +26,7 @@ void lightStreets(Scene scene) {
   scene.directionalLight = DirectionalLight(
     direction: Vector3(.65, -1, -.58),
     color: Vector3(.57, .72, 1),
-    intensity: 1.6,
+    intensity: 1.29,
     castsShadow: true,
     shadowCascadeCount: 1,
     shadowMaxDistance: 32,
@@ -90,7 +91,7 @@ class Models {
   final darkBrass = _finish(0x885331, metal: .4);
   final cream = _finish(0xffe2a3, light: .6);
   final cord = _finish(0x63382e);
-  final enamel = _finish(0x079a9f, rough: .31, light: .28);
+  final enamel = _finish(0x028b96, rough: .31, light: .22);
   late final Node _tea = _glass();
 
   Node glass() => _tea.clone()..scale = Vector3(.52, .62, .52);
@@ -136,8 +137,8 @@ class Models {
     return n;
   }
 
-  final paint = _finish(0xff8625, rough: .31, light: .32);
-  final ivory = _finish(0xffeac0, light: .38);
+  final paint = _finish(0xff7119, rough: .31, light: .32);
+  final ivory = _finish(0xffeac0, light: .22);
   final black = _finish(0x171726);
   final window = _finish(0x193853, metal: .4, light: .15);
   final beam = _finish(0xffedac, light: 6);
@@ -179,6 +180,9 @@ class Models {
     block(n, ivory, 0, -.22, 1.91, 2.16, .14, .14, radius: .04);
     block(n, black, 0, .008, 1.88, .62, .21, .06);
     block(n, cream, 0, .01, 1.92, .47, .13, .03);
+    for (var i = -2; i <= 2; i++) {
+      block(n, black, i * .07, .01, 1.938, .033, i.isEven ? .078 : .048, .01);
+    }
     // Sun visor, two-tone cab and inset back window.
     block(n, paint, 0, .55, -1.04, 2.09, .79, 1.69, radius: .1);
     block(n, window, 0, 1.19, -.96, 1.96, .8, 1.4, radius: .15);
@@ -228,7 +232,7 @@ class Models {
             SpotLightComponent(
               SpotLight(
                 color: Vector3(1, .86, .53),
-                intensity: 380,
+                intensity: 660,
                 range: 25,
                 falloffExponent: 1.48,
                 direction: Vector3(side * .06, -.16, -1),
@@ -241,7 +245,7 @@ class Models {
     }
     n.add(
       Node()
-        ..position = Vector3(0, -.07, 2.18)
+        ..position = Vector3(0, -.32, 2.64)
         ..addComponent(PointLightComponent(tail)),
     );
     for (final _ in Van.hubs) {
@@ -260,13 +264,14 @@ class Models {
     _roll = (_roll - van.speed * dt / .37) % (2 * math.pi);
     for (final (i, wheel) in wheels.indexed) {
       wheel
-        ..position = Van.hubs[i] + Vector3(0, .37 - van.travel[i], 0)
+        ..position =
+            Van.hubs[i] + Vector3(i.isEven ? -.07 : .07, .37 - van.travel[i], 0)
         ..rotation = Quaternion.euler(i < 2 ? van.steer * .46 : 0, _roll, 0);
     }
     final braking =
         van.buttons.contains(Control.brake) ||
         van.buttons.contains(Control.reverse);
-    tail.intensity = braking ? 34 : 6;
+    tail.intensity = braking ? 9 : 1.4;
     brake.emissiveFactor = Vector4(braking ? 12 : 2, .025, .008, 1);
   }
 

@@ -39,7 +39,7 @@ class Chase {
       includeKinematic: false,
     );
     final length = math.min(
-      7 + .45 * _kick,
+      7.54 + .3 * _kick,
       hit == null ? 8.0 : math.max(2.35, hit.distance - .45),
     );
     _length = math.min(
@@ -51,7 +51,7 @@ class Chase {
     _eye = p + boom * _length
       ..y = _height;
     _eye += jolt.translation;
-    _aim = p - boom * 2.4 + Vector3(0, 1.22, 0) + jolt.rotationEuler * 3;
+    _aim = p - boom * 2.4 + Vector3(0, 1.46, 0) + jolt.rotationEuler * 3;
   }
 
   Camera camera(double aspect) => PerspectiveCamera(
@@ -62,6 +62,18 @@ class Chase {
 }
 
 class Effects {
+  final _shadow =
+      Node(
+          mesh: Mesh(
+            DiscGeometry(radius: 1),
+            UnlitMaterial()
+              ..alphaMode = AlphaMode.blend
+              ..baseColorFactor = Vector4(.001, .002, .008, .46)
+              ..depthLayer = 2,
+          ),
+        )
+        ..scale = Vector3(1.16, 1, 1.83)
+        ..shadowCastingMode = ShadowCastingMode.off;
   final marker = Node(), _arrow = Node();
   final _color = UnlitMaterial();
   final _steam = <Node>[], _dust = <Node>[];
@@ -71,6 +83,7 @@ class Effects {
 
   Effects(Scene scene) {
     scene.add(marker);
+    scene.add(_shadow);
     marker.add(
       Node(
         mesh: Mesh(
@@ -102,7 +115,7 @@ class Effects {
       ..baseColorFactor = Vector4(1, .82, .61, .27);
     final dust = UnlitMaterial()
       ..alphaMode = AlphaMode.blend
-      ..baseColorFactor = Vector4(.68, .59, .54, .24);
+      ..baseColorFactor = Vector4(.56, .51, .54, .15);
     final shape = SphereGeometry(radius: 1, segments: 7, rings: 4);
     for (var i = 0; i < 18 + 16; i++) {
       final n = Node(mesh: Mesh(shape, i < 18 ? haze : dust))
@@ -114,6 +127,13 @@ class Effects {
   }
 
   void update(Van van, Run run, Map<int, Glass> cargo, double time, double dt) {
+    final p = van.node.position, f = van.node.forward;
+    _shadow
+      ..position = Vector3(p.x, .016, p.z)
+      ..rotation = Quaternion.axisAngle(
+        Vector3(0, 1, 0),
+        math.atan2(-f.x, -f.z),
+      );
     final target = run.target;
     marker.position = Vector3(target.x, 0, target.z);
     _color.baseColorFactor = run.loaded
@@ -154,7 +174,7 @@ class Effects {
       if (u < 1) {
         n
           ..position += Vector3(math.sin(i) * dt, 1.33 * dt, 0)
-          ..scale = Vector3.all(.54 * math.sin(math.pi * u));
+          ..scale = Vector3.all(.42 * math.sin(math.pi * u));
       }
     }
   }
