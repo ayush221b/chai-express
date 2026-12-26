@@ -352,7 +352,8 @@ class Dubai {
   void _shops() {
     for (final x in [-53.0, 53.0]) {
       for (final (z, d) in [(50.0, 78.0), (-20.5, 19.0), (-76.5, 25.0)]) {
-        _wall(x, 1, z, 84, 3, d);
+        // The spring arm probes above 3 m. Include the upper storefront.
+        _wall(x, 3, z, 84, 7, d);
         _stone.piece(0xa78578, x, .03, z, 86, .37, d + 1);
         for (final s in [-1, 1]) {
           _lit.piece(0x958687, x + s * 42.96, .13, z, .1, .11, d + .92);

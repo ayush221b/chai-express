@@ -40,7 +40,7 @@ class Chase {
     );
     final length = math.min(
       7.54 + .3 * _kick,
-      hit == null ? 8.0 : math.max(2.35, hit.distance - .45),
+      hit == null ? 8.0 : math.max(2.35, hit.distance - .73),
     );
     _length = math.min(
       length,

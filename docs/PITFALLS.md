@@ -185,3 +185,27 @@ Recovery now chooses the right side for the intended direction, and a
 hit taxi pauses, pulls over and merges back. The kit skill covers
 autonomous steering in open space, not how to yield after a contact
 with a dynamic vehicle.
+
+## 16. Storefronts obscured the camera during a slide
+
+The native render capture during a left skid was half covered by a tan
+surface. Checking the geometry against the camera ray showed that the
+block colliders stopped at 2.5 m. The arm starts above the van and rises
+to about 3.6 m, so a long ray could pass over the collider and end inside
+the shop's projecting trim. I extended the block colliders to 6.5 m,
+the first storey's roof line, and left clearance for the trim at the
+socket. The kit skill covers spring arm occlusion. It casts against
+scene meshes, while this camera probes fixed physics geometry to ignore
+the van, effects and the instance batches.
+
+## 17. First throttle press coincided with a 50 ms interval
+
+In a macOS profile drive the long interval came at 4.518 s, just after
+the driver pressed W at 4.5 s. Adjacent Flutter build and raster times
+were below budget. The first input path mounted the audio backend and
+synthesized the clips. I moved PCM generation to startup on both platforms
+and mounted native audio there too. Chrome still mounts inside the first
+gesture (entry 5). In the repeat native run the first input gap was gone.
+This isolates the timing, not the exact cost of each part of startup.
+The audio skill recommends preloading and mentions browser gestures. The
+performance skill covers separating stalls from pass means.
