@@ -173,3 +173,15 @@ fixed ramp. I moved the jumps to the center, separated traffic into lanes
 5.8 m from the center line and included the speed bumps in the height
 of the routes. Cars briefly brake on van contact. The kit skill describes
 steering and character controllers, but doesn't cover kinematic traffic.
+
+## 15. The oncoming car kept shoving the van
+
+After a delivery, R aimed back toward the stall but put the southbound
+van into the northbound lane. In a macOS drive the van reached z = −54
+then went back to −83 despite holding the accelerator. The kinematic
+taxi braked on impact but resumed its prescribed course, repeatedly
+hitting the van. I traced positions and signed speeds every half second.
+Recovery now chooses the right side for the intended direction, and a
+hit taxi pauses, pulls over and merges back. The kit skill covers
+autonomous steering in open space, not how to yield after a contact
+with a dynamic vehicle.

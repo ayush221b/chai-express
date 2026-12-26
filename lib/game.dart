@@ -21,6 +21,7 @@ class Game extends ChangeNotifier {
     scene.add(van.spawn(_start)..add(models.van()));
     effects = Effects(scene);
     _events = world.collisions.listen(_contact);
+    if (!kIsWeb) unawaited(sound.load(scene.root));
     _load();
   }
 
@@ -63,7 +64,7 @@ class Game extends ChangeNotifier {
         force > 110 &&
         time - _lastCrash > .24) {
       final other = e.nodeA == van.node ? e.nodeB : e.nodeA;
-      other.getComponent<Taxi>()?.braking = .93;
+      other.getComponent<Taxi>()?.yieldLane();
       _lastCrash = time;
       chase.shake.addTrauma((force / 800).clamp(.22, .85));
       sound.play(Effect.impact);
@@ -118,17 +119,26 @@ class Game extends ChangeNotifier {
     final x = closest(streets, p.x), z = closest(avenues, p.z);
     final vertical = (p.x - x).abs() <= (p.z - z).abs();
     // Stay on the current street, avoiding the island, bumps and ramps.
+    final north = run.target.z < p.z, east = run.target.x > p.x;
     final safe = vertical
-        ? Vector3(x + 5.8, Van.rideHeight, p.z.clamp(-98.0, 98.0))
-        : Vector3(p.x.clamp(-104.0, 104.0), Van.rideHeight, z + 5.8);
+        ? Vector3(
+            x + (north ? 5.8 : -5.8),
+            Van.rideHeight,
+            p.z.clamp(-98.0, 98.0),
+          )
+        : Vector3(
+            p.x.clamp(-104.0, 104.0),
+            Van.rideHeight,
+            z + (east ? 5.8 : -5.8),
+          );
     if (vertical && x != 0) {
       for (final hazard in [49, 66, 71, -17]) {
         if ((safe.z - hazard).abs() < 6) safe.z = hazard - 8.0;
       }
     }
     final yaw = vertical
-        ? (run.target.z < safe.z ? 0.0 : math.pi)
-        : (run.target.x < safe.x ? math.pi / 2 : -math.pi / 2);
+        ? (north ? 0.0 : math.pi)
+        : (east ? -math.pi / 2 : math.pi / 2);
     _unload();
     van.reset(safe, yaw);
     chase.yaw = yaw;

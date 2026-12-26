@@ -86,19 +86,21 @@ Uint8List synthesize(Effect effect) {
 class Sound {
   final engine = SoloudAudioEngine();
   final _clips = <Effect, AudioClip>{};
-  bool muted = false, _disposed = false, _started = false;
+  final _pcm = {for (final effect in Effect.values) effect: synthesize(effect)};
+  Future<void>? _loading;
+  bool muted = false, _disposed = false;
   AudioVoice? _loop;
 
   // Chrome needs the engine to mount inside the first user gesture.
-  Future<void> load(Node root) async {
-    if (_started) return;
-    _started = true;
+  Future<void> load(Node root) => _loading ??= _mount(root);
+
+  Future<void> _mount(Node root) async {
     root.addComponent(engine);
     try {
       for (final effect in Effect.values) {
         final clip = await engine.loadClipFromBytes(
           '${effect.name}.wav',
-          synthesize(effect),
+          _pcm.remove(effect)!,
         );
         if (_disposed) return clip.dispose();
         _clips[effect] = clip;
@@ -121,7 +123,8 @@ class Sound {
 
   void play(Effect effect, [double volume = .75]) {
     final clip = _clips[effect];
-    if (!muted && clip != null) engine.playOneShot(clip, volume: volume);
+    if (!_disposed && !muted && clip != null)
+      engine.playOneShot(clip, volume: volume);
   }
 
   void drive(double speed, bool running) {
@@ -136,6 +139,6 @@ class Sound {
     for (final clip in _clips.values) {
       clip.dispose();
     }
-    if (_started) engine.node.removeComponent(engine);
+    if (_loading != null) engine.node.removeComponent(engine);
   }
 }

@@ -657,10 +657,15 @@ class Dubai {
 /// A rounded block route. Kinematic targets are advanced
 /// before the body's fixedUpdate so Rapier sees the actual lane velocity.
 class Taxi extends Component {
-  Taxi(this.index) : _distance = [270.0, 135.0, 53.0, 285.0][index];
+  Taxi(this.index) : _distance = [270.0, 245.0, 53.0, 285.0][index];
   final int index;
   double _distance;
-  double braking = 0;
+  double _sinceHit = 3;
+
+  void yieldLane() {
+    if (_sinceHit >= 2.5) _sinceHit = 0;
+  }
+
   Node spawn() {
     final n = Node()
       ..addComponent(this)
@@ -672,8 +677,9 @@ class Taxi extends Component {
 
   @override
   void fixedUpdate(double fixedDt) {
-    braking = math.max(0, braking - fixedDt);
-    _distance += (10 + index) * fixedDt * (1 - braking);
+    _sinceHit += fixedDt;
+    _distance +=
+        (10 + index) * fixedDt * ((_sinceHit - .35) / .8).clamp(0.0, 1.0);
     _place(node);
   }
 
@@ -704,8 +710,20 @@ class Taxi extends Component {
       if (t < quarter + side) {
         final angle = a + math.min(quarter, t) / radius;
         final along = math.max(0.0, t - quarter);
-        final px = cx + x + math.cos(angle) * radius - math.sin(angle) * along;
-        final pz = cz + z + math.sin(angle) * radius + math.cos(angle) * along;
+        // A prescribed kinematic target would otherwise push a stopped
+        // van all the way down the road. Pull right, then ease back in.
+        final yieldTime = math.min(_sinceHit, 2.5 - _sinceHit).clamp(0.0, .72);
+        final offset = 1.37 * (1 - math.cos(math.pi * yieldTime / .72));
+        final px =
+            cx +
+            x +
+            math.cos(angle) * (radius - offset) -
+            math.sin(angle) * along;
+        final pz =
+            cz +
+            z +
+            math.sin(angle) * (radius - offset) +
+            math.cos(angle) * along;
         double rise = 0;
         if (px.abs() > 97) {
           for (final bump in [-17, 66, 71]) {
