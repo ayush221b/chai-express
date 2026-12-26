@@ -64,6 +64,8 @@ the engine at startup left keyboard-only play dependent on the backend's
 unlock handler. I moved the mount and PCM preload to the first drop or
 sound gesture, still ahead of impact. The audio skill warns that a user
 gesture is required, but doesn't distinguish these two input paths.
+A new keyboard-only profile run measured nonzero samples after Space.
+The release check measured zero while muted and nonzero again after unmuting.
 The underlying player also warns about ScriptProcessorNode deprecation.
 
 ## 6. A native prebuilt still led to a Cargo build on Apple Silicon
@@ -94,3 +96,32 @@ subsequent windows. I enabled SceneView's warmUp so the actual geometry
 can compile offscreen. The performance skill explicitly covers this and
 warns about driver caches. Later launches can't prove the cold cost went
 away. The work still has to happen at startup.
+
+## 9. The generated hook failed the formatter gate
+
+The first project-wide `dart format --set-exit-if-changed .` returned 1.
+The diff showed that init placed its two marker comments at column zero
+inside the callback. Running the formatter indented them. The next check
+reported zero changes. No official skill mentioned the formatting issue.
+
+## 10. An absent assets folder pulled build products into hook discovery
+
+Several builds printed “File modified during build. Build must be rerun.”
+A repeat `flutter build macos` then crashed with UnimplementedError from
+TracingDirectory.wrapLink. I traced the stack to hooks_runner 1.5.0 and
+checked the app hook's dependency output. It contained 1,158 entries
+under build alone, including Xcode framework directories with symlinks.
+
+The procedural app had no assets directory. In scene3d's importer,
+discoveryDependencyDirectory falls back to the nearest existing ancestor
+and discoveryDependencyDirectories recurses from there. The scene and
+material builders both registered the entire project directory tree.
+The hooks runner has no implementation for wrapping a symlink. Watching
+changing build products also makes the earlier invalidation message
+plausible, though it didn't name the modified file.
+
+I added a tracked assets/README.md to keep the default discovery root
+present even in a fresh checkout. No skill mentioned this fallback.
+
+The next macOS release build succeeded with just two project entries in
+the hook output, both for assets/. The invalidation warning also cleared.
