@@ -1,0 +1,20 @@
+# Flutter/Dart
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+.vscode/
+macos/Flutter/ephemeral/
+macos/Pods/
+web/flutter_scene_rapier_native.wasm.tmp
+# Agents and lanes
+.lane/
+.claude/settings.local.json
+# OS
+.DS_Store
+# Logs
+logs/
+*.log
