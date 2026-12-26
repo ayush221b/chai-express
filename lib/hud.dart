@@ -300,7 +300,7 @@ class _HudState extends State<Hud> {
               ),
           ] else
             Positioned.fill(
-              top: 58,
+              top: 50,
               child: ColoredBox(
                 color: const Color(0x99071323),
                 child: Center(
@@ -318,7 +318,7 @@ class _HudState extends State<Hud> {
                           style: _digits.copyWith(fontSize: 59, color: gold),
                         ),
                         Text(
-                          '${r.delivered} glasses delivered   ·   Best ${g.best}',
+                          '${r.delivered} ${r.delivered == 1 ? 'glass' : 'glasses'} delivered   ·   Best ${g.best}',
                           style: _digits.copyWith(fontSize: 18),
                         ),
                         const SizedBox(height: 24),

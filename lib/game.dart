@@ -173,7 +173,11 @@ class Game extends ChangeNotifier {
   }
 
   void tick(Duration elapsed, double delta) {
-    if (run.over) return;
+    if (run.over) {
+      // A render without an explicit update advances physics on wall time.
+      scene.update(0);
+      return;
+    }
     final dt = delta.clamp(0.0, .085);
     time += dt;
     scene.update(dt);

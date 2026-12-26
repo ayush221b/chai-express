@@ -220,3 +220,15 @@ the origin. The inner ring now starts at 176 m, leaving space for the
 5.1 m half-depth and the chase camera. I also moved the outer ring back
 to avoid overlap. The procedural skill covers spacing and the verification
 skill calls for inspecting motion. Neither gives this layout calculation.
+
+## 19. The van kept rolling behind a frozen results screen
+
+At the end of a three-minute Chrome release drive the score and camera
+stopped, but the van was halfway down the street and its shadow was still
+in the foreground. Returning from the game tick without calling
+`scene.update` leaves Scene._tickFrame free to advance the components and
+physics using wall time when it renders. The results screen now calls
+`scene.update(0)` explicitly. I repeated the full drive and compared two
+Chrome PNG captures taken 3.15 seconds apart after the finish. They were
+byte-identical and the van sat over the shadow. The idioms skill recommends
+SceneView, but doesn't explain this pause behavior.
