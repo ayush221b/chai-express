@@ -125,3 +125,26 @@ present even in a fresh checkout. No skill mentioned this fallback.
 
 The next macOS release build succeeded with just two project entries in
 the hook output, both for assets/. The invalidation warning also cleared.
+
+## 11. A spring at rest still reported velocity
+
+The four ray springs held the loaded van at y = 0.684001, but a check
+for speed below 0.04 m/s failed at 0.05003. Each fixed tick applies
+suspension impulses before Rapier integrates gravity. The sampled velocity
+at that point in the cycle was a poor proxy for drift. I compared poses
+a second apart after the first two seconds. Height stayed the same and
+total displacement was about 0.11 mm. The test checks travel at every hub
+and displacement over that extra second. The controller reads the current
+simulation pose inside each substep, since the rendered node is interpolated
+after stepping. No official skill covers wheel suspension.
+
+## 12. A false positive in the wall test
+
+Launching just the chassis at 540 m/s left the glass bodies at rest. The
+test for stopping before a thin wall at z = −5 passed, but printing the
+final position showed the van still at z = −0.60 with nearly all its
+speed. The moving chassis was sweeping against its own stationary cargo.
+I removed the cargo for this test and required forward progress on the
+first step. The empty van reached z = −3.089, the wall face minus the
+half-length of the chassis, then rebounded. The test now checks both
+arrival and containment. No official skill covers CCD or this test trap.
