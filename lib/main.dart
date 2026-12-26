@@ -8,16 +8,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game.dart';
 import 'hud.dart';
-import 'rules.dart';
+import 'vehicle.dart';
 
-void main() => runApp(const ChaiTower());
+void main() => runApp(const ChaiExpress());
 
-class ChaiTower extends StatelessWidget {
-  const ChaiTower({super.key});
+class ChaiExpress extends StatelessWidget {
+  const ChaiExpress({super.key});
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Chai Tower',
+    title: 'Chai Express',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(
@@ -26,20 +26,33 @@ class ChaiTower extends StatelessWidget {
       ),
       scaffoldBackgroundColor: ink,
     ),
-    home: const Rooftop(),
+    home: const Street(),
   );
 }
 
-class Rooftop extends StatefulWidget {
-  const Rooftop({super.key});
+class Street extends StatefulWidget {
+  const Street({super.key});
 
   @override
-  State<Rooftop> createState() => _RooftopState();
+  State<Street> createState() => _StreetState();
 }
 
-class _RooftopState extends State<Rooftop> {
+class _StreetState extends State<Street> {
   Game? game;
   bool failed = false;
+  final _held = <LogicalKeyboardKey>{};
+  final _keys = {
+    LogicalKeyboardKey.keyW: Control.gas,
+    LogicalKeyboardKey.arrowUp: Control.gas,
+    LogicalKeyboardKey.keyS: Control.reverse,
+    LogicalKeyboardKey.arrowDown: Control.reverse,
+    LogicalKeyboardKey.keyA: Control.left,
+    LogicalKeyboardKey.arrowLeft: Control.left,
+    LogicalKeyboardKey.keyD: Control.right,
+    LogicalKeyboardKey.arrowRight: Control.right,
+    LogicalKeyboardKey.space: Control.brake,
+    LogicalKeyboardKey.keyC: Control.look,
+  };
 
   @override
   void initState() {
@@ -63,20 +76,38 @@ class _RooftopState extends State<Rooftop> {
       }
       if (mounted) setState(() => game = Game(prefs));
     } catch (e, stack) {
-      debugPrint('Rooftop startup failed: $e\n$stack');
+      debugPrint('Street startup failed: $e\n$stack');
       if (mounted) setState(() => failed = true);
     }
   }
 
   bool key(KeyEvent e) {
     final g = game;
-    if (g == null || e is! KeyDownEvent) return false;
-    if (e.logicalKey == LogicalKeyboardKey.space) {
-      g.drop();
-    } else if (e.logicalKey == LogicalKeyboardKey.keyM) {
-      g.toggleSound();
-    } else if (e.logicalKey == LogicalKeyboardKey.keyR) {
-      g.restart();
+    if (g == null) return false;
+    final k = e.logicalKey;
+    final action = _keys[k];
+    if (action != null) {
+      if (e is KeyDownEvent) {
+        _held.add(k);
+        g.press(action, true);
+      } else if (e is KeyUpEvent) {
+        _held.remove(k);
+        if (!_held.any((other) => _keys[other] == action)) {
+          g.press(action, false);
+        }
+      }
+    } else if (e is KeyDownEvent) {
+      if (k == LogicalKeyboardKey.keyM) {
+        g.toggleSound();
+      } else if (k == LogicalKeyboardKey.keyR) {
+        g.reset();
+      } else if (k == LogicalKeyboardKey.keyH) {
+        g.horn();
+      } else if (k == LogicalKeyboardKey.enter && g.run.over) {
+        g.restart();
+      } else {
+        return false;
+      }
     } else {
       return false;
     }
@@ -100,7 +131,7 @@ class _RooftopState extends State<Rooftop> {
               ? Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('Couldn’t load the rooftop.'),
+                    const Text('Couldn’t load the city.'),
                     TextButton(onPressed: load, child: const Text('Try again')),
                   ],
                 )
@@ -118,19 +149,13 @@ class _RooftopState extends State<Rooftop> {
                 child: SceneView(
                   g.scene,
                   warmUp: true,
-                  cameraBuilder: (_) => g.camera(box.biggest.aspectRatio),
+                  cameraBuilder: (_) => g.chase.camera(box.biggest.aspectRatio),
                   pixelRatio: math.min(
                     1.5,
                     MediaQuery.devicePixelRatioOf(context),
                   ),
                   onTick: g.tick,
                 ),
-              ),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: (_) {
-                  if (g.round.phase != Phase.over) g.drop();
-                },
               ),
               SafeArea(
                 child: ListenableBuilder(

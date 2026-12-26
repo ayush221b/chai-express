@@ -1,4 +1,4 @@
-import 'package:chai_tower/orders.dart';
+import 'package:chai_express/orders.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

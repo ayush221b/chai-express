@@ -8,89 +8,98 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vector_math/vector_math.dart';
 
 import 'dubai.dart';
-import 'framing.dart';
+import 'effects.dart';
 import 'models.dart';
-import 'physics.dart';
-import 'rules.dart';
+import 'orders.dart';
 import 'sound.dart';
+import 'vehicle.dart';
 
 class Game extends ChangeNotifier {
-  Game(this._prefs) : best = _prefs?.getInt('best') ?? 0 {
+  Game(this._prefs) : best = _prefs?.getInt(_record) ?? 0 {
     scene.root.addComponent(world);
-    lightRooftop(scene);
-    table.add(models.table()..position = Vector3(0, .15, 0));
-    scene.add(table);
     dubai.mount(scene, models);
-    scene.add(sling.pendulum.bob);
-    sling.sync(0, true);
+    scene.add(van.spawn(_start)..add(models.van()));
+    effects = Effects(scene);
     _events = world.collisions.listen(_contact);
+    _load();
   }
 
+  static const _record = 'expressBest';
   final SharedPreferences? _prefs;
   final scene = Scene();
   final world = makeWorld();
-  final table = makeTable();
+  final van = Van();
   final models = Models();
-  late final sling = Sling(models);
   final sound = Sound();
   final dubai = Dubai();
+  final chase = Chase();
+  late final Effects effects;
   late final StreamSubscription<CollisionEvent> _events;
-  final _glasses = <int, Glass>{};
-  final _ids = <Node, int>{};
-  var _impacts = Impacts();
-  var round = Round();
+  final cargo = <int, Glass>{};
+  final _all = <Node>{};
+  var run = Run();
   int best;
-  double _lift = 0;
-  double _target = 0;
-  double _lowerDelay = 0;
-  double _night = 0;
+  double time = 0, _lastClink = -1, _lastCrash = -1, _refresh = 0;
+  Event? message;
+  double flash = 0;
+  Vector3 get _start => Vector3(stall.x, .7, stall.z);
+  Vector3 get position => van.node.position;
+  int get distance => run.distance(position.x, position.z).round();
+  double get direction =>
+      math.atan2(run.target.x - position.x, position.z - run.target.z) +
+      chase.yaw;
 
-  void _contact(CollisionEvent event) {
-    if (event is! CollisionBegan) return;
-    int? id(Node n) => n == table ? -1 : _ids[n];
-    final a = id(event.nodeA), b = id(event.nodeB);
-    if (a == null || b == null) return;
-    final strength = event.contacts.fold<double>(0, (s, c) => s + c.impulse);
-    sound.hit(
-      _impacts.volume(a, b, round.elapsed, strength),
-      onWood: a == -1 || b == -1,
-    );
+  void _contact(CollisionEvent e) {
+    if (e is! CollisionBegan) return;
+    final force = e.contacts.fold<double>(0, (sum, c) => sum + c.impulse);
+    if (_all.contains(e.nodeA) &&
+        _all.contains(e.nodeB) &&
+        time - _lastClink > .1) {
+      _lastClink = time;
+      sound.play(Effect.glass, (.23 + force * .12).clamp(.23, .82));
+    }
+    if ((e.nodeA == van.node || e.nodeB == van.node) &&
+        force > 110 &&
+        time - _lastCrash > .24) {
+      _lastCrash = time;
+      chase.shake.addTrauma((force / 800).clamp(.22, .85));
+      sound.play(Effect.impact);
+    }
   }
 
-  void drop() {
-    if (round.phase == Phase.over) {
-      restart();
+  void _load() {
+    run.update(0, stall.x, stall.z);
+    for (final i in run.aboard) {
+      final g = Glass()..load(van, i);
+      scene.add(g.node..add(models.glass()));
+      cargo[i] = g;
+      _all.add(g.node);
+    }
+  }
+
+  void _unload() {
+    for (final glass in cargo.values) {
+      _all.remove(glass.node);
+      scene.remove(glass.node);
+    }
+    cargo.clear();
+  }
+
+  void press(Control button, bool down) {
+    if (!down) {
+      van.buttons.remove(button);
       return;
     }
+    if (run.over) return;
     unawaited(sound.load(scene.root));
-    final id = round.drop();
-    if (id == null) return;
-    final glass = Glass();
-    final p = sling.cargo.globalTransform.getTranslation();
-    final node = glass.spawn(p.x, p.y, z: p.z)..add(models.glass());
-    scene.add(node);
-    _glasses[id] = glass;
-    _ids[node] = id;
-    sling.cargo.visible = false;
+    if (button == Control.gas || button == Control.reverse) run.started = true;
+    van.buttons.add(button);
     notifyListeners();
   }
 
-  void restart() {
-    for (final id in _glasses.keys.toList()) {
-      _remove(id);
-    }
-    round = Round();
-    _impacts = Impacts();
-    _lift = _target = _lowerDelay = _night = 0;
-    sound.wind(0);
-    sling.sync(0, true);
-    notifyListeners();
-  }
-
-  void _remove(int id) {
-    final node = _glasses.remove(id)!.node;
-    _ids.remove(node);
-    scene.remove(node);
+  Future<void> horn() async {
+    await sound.load(scene.root);
+    sound.play(Effect.horn);
   }
 
   void toggleSound() {
@@ -99,53 +108,103 @@ class Game extends ChangeNotifier {
     notifyListeners();
   }
 
-  Camera camera(double aspect) {
-    final f = Framing(_lift, aspect);
-    final aim = f.aim;
-    dubai.frame(f, _lift);
-    return OrthographicCamera(
-      projection: OrthographicProjection(
-        size: OrthographicSize.height(f.height),
-        far: 100 + f.height * 3,
-      ),
-      position: Vector3(
-        Framing.distance * math.sin(Framing.yaw),
-        aim + Framing.elevation,
-        Framing.distance * math.cos(Framing.yaw),
-      ),
-      target: Vector3(0, aim, 0),
-    );
+  void reset() {
+    if (run.over) return;
+    final p = position;
+    double closest(List<double> lines, double v) =>
+        lines.reduce((a, b) => (v - a).abs() < (v - b).abs() ? a : b);
+    final x = closest(streets, p.x), z = closest(avenues, p.z);
+    final vertical = (p.x - x).abs() <= (p.z - z).abs();
+    // Stay on the current street, avoiding the island, bumps and ramps.
+    final safe = vertical
+        ? Vector3(x + 5.8, .78, p.z.clamp(-98.0, 98.0))
+        : Vector3(p.x.clamp(-104.0, 104.0), .78, z + 5.8);
+    if (vertical && x != 0) {
+      for (final hazard in [49, 66, 71, -17]) {
+        if ((safe.z - hazard).abs() < 6) safe.z = hazard - 8.0;
+      }
+    }
+    final yaw = vertical
+        ? (run.target.z < safe.z ? 0.0 : math.pi)
+        : (run.target.x < safe.x ? math.pi / 2 : -math.pi / 2);
+    _unload();
+    van.reset(safe, yaw);
+    chase.yaw = yaw;
+    if (run.loaded) _load();
+    notifyListeners();
+  }
+
+  void restart() {
+    van.buttons.clear();
+    for (final n in _all) {
+      scene.remove(n);
+    }
+    _all.clear();
+    cargo.clear();
+    van.reset(_start, 0);
+    run = Run();
+    flash = time = 0;
+    message = null;
+    chase.yaw = 0;
+    _lastClink = _lastCrash = -1;
+    _load();
+    notifyListeners();
+  }
+
+  Future<void> _save(int score) async {
+    try {
+      final saved = await _prefs?.setInt(_record, score);
+      if (saved == false) debugPrint('Could not save score');
+    } catch (error) {
+      debugPrint('Score storage unavailable: $error');
+    }
   }
 
   void tick(Duration elapsed, double delta) {
+    if (run.over) return;
     final dt = delta.clamp(0.0, .085);
-    final previous = (round.score, round.lives);
-    final wind = round.wind;
-    for (final g in _glasses.values) {
-      g.wind = wind;
-    }
+    time += dt;
     scene.update(dt);
-    final samples = _glasses.map((i, g) => MapEntry(i, g.read()));
-    for (final id in round.update(dt, samples)) {
-      _remove(id);
-    }
-    // Let a rocking stack recover before descending after a collapse.
-    if (round.pile >= _target - .08) {
-      _target = round.pile;
-      _lowerDelay = .85;
-    } else if ((_lowerDelay -= dt) <= 0) {
-      _target = round.pile;
-    }
-    _lift += (_target - _lift) * (1 - math.exp(-5 * dt));
-    _night += (round.night - _night) * (1 - math.exp(-2.5 * dt));
-    dubai.update(scene, _night, wind, round.elapsed);
-    sling.sync(_lift, round.loaded);
-    if (previous != (round.score, round.lives)) {
-      if (round.score > best) {
-        best = round.score;
-        unawaited(_prefs?.setInt('best', best));
+    if (van.upsideDown > 2.35 || position.y < -5) reset();
+    final p = position;
+    final inverse = Matrix4.inverted(van.node.globalTransform);
+    final lost = cargo.keys.where((i) => cargo[i]!.lost(inverse)).toList();
+    for (final i in lost) {
+      cargo.remove(i);
+    } // Still mounted and collidable.
+    final event = run.update(math.max(0, delta), p.x, p.z, lost: lost);
+    flash = math.max(0, flash - dt);
+    if (event != null) {
+      message = event;
+      flash = 2;
+      switch (event) {
+        case Event.loaded:
+          _load();
+        case Event.delivered:
+          _unload();
+          sound.play(Effect.delivery);
+          if (run.score > best) {
+            best = run.score;
+            unawaited(_save(best));
+          }
+        case Event.cold:
+          _unload();
+        case Event.spilled:
+          break;
+        case Event.finished:
+          van.buttons.clear();
       }
-      sound.wind(round.phase == Phase.over ? 0 : round.score);
+    }
+    if (van.shock > 1.3) chase.shake.addTrauma(math.min(.64, van.shock * .11));
+    van.shock = 0;
+    dubai.update(time, p);
+    models.drive(van, dt);
+    effects.update(van, run, cargo, time, dt);
+    chase.update(van, dt, time, run.started);
+    sound.drive(van.speed, run.started && !run.over);
+    _refresh -= dt;
+    if (_refresh <= 0 || event != null || lost.isNotEmpty) {
+      _refresh = 1 / 24;
       notifyListeners();
     }
   }

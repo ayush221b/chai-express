@@ -1,5 +1,5 @@
-name: chai_tower
-description: Stack glasses of chai on a Dubai rooftop.
+name: chai_express
+description: Deliver hot chai across Dubai before it goes cold.
 publish_to: none
 version: 1.0.0+1
 environment:

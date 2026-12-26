@@ -1,11 +1,11 @@
 {
-    "name": "Chai Tower",
-    "short_name": "Chai Tower",
+    "name": "Chai Express",
+    "short_name": "Chai Express",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#172341",
     "theme_color": "#172341",
-    "description": "Stack glasses of chai on a Dubai rooftop.",
+    "description": "Deliver hot chai across Dubai before it goes cold.",
     "orientation": "any",
     "prefer_related_applications": false,
     "icons": [

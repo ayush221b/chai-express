@@ -45,41 +45,70 @@ Uint8List clink() => _wav(
       .25 * sin(2 * pi * 3850 * t) * exp(-37 * t),
 );
 
-Uint8List breeze() {
-  final rng = Random(32);
-  double fast = 0, slow = 0;
-  return _wav(5, (t) {
-    final n = rng.nextDouble() * 2 - 1;
-    fast += .21 * (n - fast);
-    slow += .05 * (n - slow);
-    return (fast - slow) *
-        pow(sin(pi * t / 5), 2) *
-        (.62 + .32 * sin(2 * pi * t * .6));
-  });
+enum Effect { motor, horn, glass, delivery, impact }
+
+Uint8List synthesize(Effect effect) {
+  final random = Random(76);
+  double tone(double hz, double t) => sin(2 * pi * hz * t);
+  return switch (effect) {
+    Effect.motor => _wav(
+      1,
+      (t) =>
+          (.42 * tone(48, t) +
+              .21 * tone(96, t) +
+              .15 * tone(144, t) +
+              .09 * tone(240, t) +
+              .07 * (random.nextDouble() - .5)) *
+          (.78 + .22 * tone(24, t)),
+    ),
+    Effect.horn => _wav(
+      .32,
+      (t) =>
+          (.32 * tone(390, t) + .3 * tone(479, t) + .18 * tone(780, t)) *
+          min(1, (.32 - t) * 20),
+    ),
+    Effect.glass => clink(),
+    Effect.delivery => _wav(
+      .66,
+      (t) =>
+          .42 * tone(660 + t * 880, t) * exp(-6 * t) +
+          (t < .16 ? 0 : .46 * tone(1320, t) * exp(-7 * (t - .16))),
+    ),
+    Effect.impact => _wav(
+      .4,
+      (t) =>
+          (.75 * tone(94 - 150 * t, t) + .5 * (random.nextDouble() - .5)) *
+          exp(-14 * t),
+    ),
+  };
 }
 
 class Sound {
   final engine = SoloudAudioEngine();
-  AudioClip? _glass, _wind;
-  bool muted = false;
-  bool _disposed = false;
+  final _clips = <Effect, AudioClip>{};
+  bool muted = false, _disposed = false, _started = false;
   AudioVoice? _loop;
 
-  bool _started = false;
-
-  // Create the web AudioContext inside the first drop or sound gesture.
+  // Chrome needs the engine to mount inside the first user gesture.
   Future<void> load(Node root) async {
     if (_started) return;
     _started = true;
     root.addComponent(engine);
     try {
-      final glass = await engine.loadClipFromBytes('clink.wav', clink());
-      if (_disposed) return glass.dispose();
-      _glass = glass;
-      final wind = await engine.loadClipFromBytes('wind.wav', breeze());
-      if (_disposed) return wind.dispose();
-      _wind = wind;
+      for (final effect in Effect.values) {
+        final clip = await engine.loadClipFromBytes(
+          '${effect.name}.wav',
+          synthesize(effect),
+        );
+        if (_disposed) return clip.dispose();
+        _clips[effect] = clip;
+      }
       engine.masterVolume = muted ? 0 : 1;
+      _loop = engine.createVoice(_clips[Effect.motor]!)
+        ..setPositional(false)
+        ..looping = true
+        ..volume = 0
+        ..start();
     } catch (error) {
       debugPrint('Could not load game audio: $error');
     }
@@ -87,37 +116,26 @@ class Sound {
 
   void toggle() {
     muted = !muted;
-    if (_glass != null) engine.masterVolume = muted ? 0 : 1;
+    if (_clips.isNotEmpty) engine.masterVolume = muted ? 0 : 1;
   }
 
-  void hit(double gain, {required bool onWood}) {
-    if (!muted && _glass != null && gain > 0) {
-      engine.playOneShot(
-        _glass!,
-        volume: gain * (onWood ? .38 : .85),
-        pitch: onWood ? .56 : 1,
-      );
-    }
+  void play(Effect effect, [double volume = .75]) {
+    final clip = _clips[effect];
+    if (!muted && clip != null) engine.playOneShot(clip, volume: volume);
   }
 
-  void wind(int height) {
-    final clip = _wind;
-    if (clip == null) return;
-    _loop ??= engine.createVoice(clip)
-      ..setPositional(false)
-      ..looping = true
-      ..volume = 0
-      ..start();
-    _loop!.fadeVolume(
-      min(.54, height * .065),
-      const Duration(milliseconds: 600),
-    );
+  void drive(double speed, bool running) {
+    final rev = (speed.abs() / 32).clamp(0.0, 1.0);
+    _loop?.pitch = .86 + rev * 2.8;
+    _loop?.volume = running ? .19 + rev * .17 : 0;
   }
 
   void dispose() {
     _disposed = true;
-    _wind?.dispose();
-    _glass?.dispose();
+    _loop?.stop();
+    for (final clip in _clips.values) {
+      clip.dispose();
+    }
     if (_started) engine.node.removeComponent(engine);
   }
 }

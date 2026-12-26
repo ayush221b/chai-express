@@ -1,4 +1,4 @@
-import 'package:chai_tower/vehicle.dart';
+import 'package:chai_express/vehicle.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:flutter_scene_rapier/flutter_scene_rapier.dart';
 import 'package:flutter_test/flutter_test.dart';

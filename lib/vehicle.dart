@@ -84,7 +84,8 @@ class Van extends Component {
   }
 
   @override
-  void fixedUpdate(double dt) {
+  void fixedUpdate(double fixedDt) {
+    final dt = fixedDt;
     final world = body.world!;
     // Render poses can be a whole frame behind when substeps accumulate.
     final (p, q) = world.simulation.readBodyPose(body.handle!);

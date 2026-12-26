@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = Chai Tower
+PRODUCT_NAME = Chai Express
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = dev.chaitower.chaiTower
+PRODUCT_BUNDLE_IDENTIFIER = dev.chaiexpress.chaiExpress
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 dev.chaitower. All rights reserved.

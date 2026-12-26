@@ -1,389 +1,660 @@
 import 'dart:math' as math;
 import 'dart:ui' show Color;
 
+import 'package:flutter_scene/kit.dart';
+import 'package:flutter_scene/physics.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart';
 
-import 'framing.dart';
 import 'models.dart';
+import 'vehicle.dart';
 
-Vector4 _rgb(int hex) => Color(0xff000000 | hex).toLinearRgba();
+Vector4 rgb(int hex) => Color(0xff000000 | hex).toLinearRgba();
 
-InstancedMesh _batch(Node parent, Material material, {Geometry? shape}) {
-  final batch = InstancedMesh(
+InstancedMesh batch(Node parent, Material material, {Geometry? shape}) {
+  final mesh = InstancedMesh(
     geometry: shape ?? CuboidGeometry(Vector3.all(1)),
     material: material,
   );
   parent.add(
     Node()
       ..shadowCastingMode = ShadowCastingMode.off
-      ..addComponent(InstancedMeshComponent(batch)),
+      ..addComponent(InstancedMeshComponent(mesh)),
   );
-  return batch;
+  return mesh;
 }
 
-Matrix4 _box(double x, double y, double z, double w, double h, double d) =>
-    Matrix4.translationValues(x, y, z)..scaleByDouble(w, h, d, 1);
+extension Pieces on InstancedMesh {
+  void piece(
+    int color,
+    double x,
+    double y,
+    double z,
+    double w,
+    double h,
+    double d, {
+    double yaw = 0,
+    double pitch = 0,
+    double roll = 0,
+    double gain = 1,
+  }) {
+    final m = Matrix4.translationValues(x, y, z);
+    if (yaw != 0) m.rotateY(yaw);
+    if (pitch != 0) m.rotateX(pitch);
+    if (roll != 0) m.rotateZ(roll);
+    addInstance(
+      m..scaleByDouble(w, h, d, 1),
+      color: rgb(color) * gain
+        ..a = 1,
+    );
+  }
+}
+
+const _teal = 0x12dcd1, _amber = 0xffb13e, _pole = 0x485171;
+const streets = [-106.0, 0.0, 106.0];
+const avenues = [-100.0, 0.0, 100.0];
 
 class Dubai {
-  final _horizon = Node();
-  final _city = Node();
-  final _sky = Node();
-  final _night = UnlitMaterial()..alphaMode = AlphaMode.blend;
-  final _windows = UnlitMaterial();
-  final _stars = UnlitMaterial();
-  final _buildings = PhysicallyBasedMaterial()..roughnessFactor = .88;
-  final _wind = [Node(), Node()];
+  final _rng = math.Random(229);
+  final _root = Node();
+  late final _stone = batch(
+    _root,
+    PhysicallyBasedMaterial()..roughnessFactor = .78,
+  );
+  late final _lit = batch(_root, UnlitMaterial());
+  late final _paint = batch(_root, PhysicallyBasedMaterial()..depthLayer = 1);
+  late final _leaves = batch(
+    _root,
+    PhysicallyBasedMaterial(),
+    shape: SphereGeometry(segments: 7, rings: 4),
+  );
+  final _bulbs = <Vector3>[];
+  final _pools = List.generate(
+    3,
+    (_) => Node()
+      ..addComponent(
+        PointLightComponent(
+          PointLight(color: Vector3(1, .54, .18), intensity: 185, range: 17),
+        ),
+      ),
+  );
+  final _boats = <Node>[];
+  final _water = WaterSurfaceComponent();
+  final _sky = GradientSkySource(
+    zenithColor: Vector3(.002, .005, .036),
+    horizonColor: Vector3(.104, .077, .19),
+    sunColor: Vector3(2, 1.63, .78),
+    sunSharpness: 1400,
+  );
+  final _night = DayNightCycleComponent(
+    latitude: 25,
+    timeOfDay: 20.3,
+    timeSpeed: .006,
+  );
 
   void mount(Scene scene, Models models) {
-    final yaw = Quaternion.axisAngle(Vector3(0, 1, 0), Framing.yaw);
-    final roof = Node()..rotation = yaw;
-    scene.add(roof);
-    _terrace(roof, models);
-    _horizon.rotation = yaw;
-    _sky.rotation = Quaternion.axisAngle(Vector3(1, 0, 0), -Framing.pitch);
-    _horizon
-      ..add(_sky)
-      ..add(_city);
-    scene.add(_horizon);
-    _dome();
+    lightStreets(scene);
+    scene.skybox = Skybox(_sky);
+    scene.fog
+      ..enabled = true
+      ..start = 35
+      ..density = .0028
+      ..color = Vector3(.056, .064, .145)
+      ..maxOpacity = .72;
+    scene.add(_root);
+    _root.addComponent(_night);
+    _root.addComponent(_water);
+    for (final light in _pools) {
+      _root.add(light);
+    }
+    _roads();
     _skyline();
-    _lights();
-    final trail = CylinderGeometry(
-      bottomRadius: .002,
-      topRadius: .018,
-      height: 1,
-      radialSegments: 6,
-    );
-    final air = UnlitMaterial()..baseColorFactor = _rgb(0xffddac);
-    for (final group in _wind) {
-      _horizon.add(group);
-      final trails = _batch(group, air, shape: trail);
-      for (var i = 0; i < 3; i++) {
-        trails.addInstance(
-          Matrix4.translationValues(.12 * i, .14 * i, 0)
-            ..rotateZ(-math.pi / 2)
-            ..scaleByDouble(1, i == 1 ? .69 : .41, 1, 1),
+    _creek(models);
+    _shops();
+    _stall();
+    _jumps();
+    for (final (i, c) in [0xf5825d, 0x28b3c3, 0xffc549, 0xc7d3fb].indexed) {
+      final car = Taxi(i);
+      _root.add(car.spawn()..add(models.taxi(c)));
+    }
+  }
+
+  void update(double time, Vector3 p) {
+    // Keep a cool night key even after sunset. The opposite solar arc
+    // carries the moon across the sky over the shift.
+    _sky.sunDirection = -_night.sunDirection;
+    for (final (i, n) in _boats.indexed) {
+      final x = (time * (i == 0 ? 5 : -4) + 187 + i * 104) % 350 - 175;
+      final z = -49.0 + i * 8;
+      final wave = _water.evaluateAt(Vector2(x, z));
+      n
+        ..position = Vector3(
+          x,
+          -3.55 + .28 * wave.displacement.y + .13 * math.sin(time * 2 + i),
+          z,
+        )
+        ..rotation = Quaternion.axisAngle(
+          Vector3(1, 0, 0),
+          .065 * math.sin(time * 1.8 + i),
         );
+    }
+    _bulbs.sort(
+      (a, b) => a.distanceToSquared(p).compareTo(b.distanceToSquared(p)),
+    );
+    for (final (i, n) in _pools.indexed) {
+      n.position = _bulbs[i];
+    }
+  }
+
+  void _wall(
+    double x,
+    double y,
+    double z,
+    double w,
+    double h,
+    double d, {
+    double pitch = 0,
+  }) {
+    _root.add(
+      Node()
+        ..position = Vector3(x, y, z)
+        ..rotation = Quaternion.axisAngle(Vector3(1, 0, 0), pitch)
+        ..addComponent(box(w, h, d)),
+    );
+  }
+
+  void _roads() {
+    // One continuous collision plane under the bridge decks.
+    _wall(0, -.5, 0, 245, 1, 232);
+    const road = 0x49516a;
+    _stone.piece(road, 0, -.36, 41, 236, .72, 142);
+    _stone.piece(road, 0, -.36, -88, 236, .72, 48);
+    for (final s in [-1.0, 1.0]) {
+      _wall(117 * s, 1, 0, 1, 3, 224);
+      _wall(0, 1, 111 * s, 236, 3, 1);
+      _stone.piece(_pole, 117 * s, .58, 0, 1, 1.21, 222);
+      _stone.piece(_pole, 0, .58, 111 * s, 234, 1.21, 1);
+      _lit.piece(_amber, 116.46 * s, .93, 0, .08, .11, 221);
+      _lit.piece(_amber, 0, .93, 110.46 * s, 233, .11, .08);
+    }
+    for (final x in streets) {
+      _stone.piece(road, x, -.36, -47, 21, .72, 34);
+      for (var z = -96.0; z <= 96; z += 6) {
+        if (z.abs() < 13 || z.abs() > 88) continue;
+        _paint.piece(0xffe7ac, x, .004, z, .18, .008, 3);
+        for (final s in [-1, 1]) {
+          _paint.piece(0xffcc51, x + s * 9.2, .004, z, .15, .008, 6);
+        }
       }
-    }
-    frame(Framing(0, 1), 0);
-    update(scene, 0, (x: 0, z: 0), 0);
-  }
-
-  // Keep the distant city at a smaller parallax than the real rooftop.
-  void frame(Framing f, double lift) {
-    _horizon.position = Vector3(0, f.aim, 0);
-    _horizon.scale = Vector3.all(f.height / 10);
-    _city.position = Vector3(0, -math.min(1.15, lift * .125), 0);
-  }
-
-  void update(
-    Scene scene,
-    double night,
-    ({double x, double z}) wind,
-    double time,
-  ) {
-    _night.baseColorFactor = Vector4(1, 1, 1, night);
-    _buildings.baseColorFactor = Vector4(
-      1 - night * .68,
-      1 - night * .33,
-      1,
-      1,
-    );
-    _buildings.emissiveFactor = Vector4(
-      .018 - night * .011,
-      .009 + night * .004,
-      .024 + night * .022,
-      1,
-    );
-    final glow = .3 + night * .58;
-    _windows.baseColorFactor = Vector4.all(glow)..a = 1;
-    _stars.baseColorFactor = Vector4.all(.29 + night)..a = 1;
-    scene.directionalLight!
-      ..intensity = 3.2 - .98 * night
-      ..color = Vector3(1 - .35 * night, .8, .64 + night * .36);
-    final speed = math.sqrt(wind.x * wind.x + wind.z * wind.z);
-    for (final group in _wind) {
-      group.visible = speed > .08;
-    }
-    if (speed <= .08) return;
-    final dx = wind.x * math.cos(Framing.yaw) - wind.z * math.sin(Framing.yaw);
-    final dz = wind.z * math.cos(Framing.yaw) + wind.x * math.sin(Framing.yaw);
-    for (final (i, group) in _wind.indexed) {
-      final drift = ((time * .94 + i * .37) % 1) - .5;
-      group.position = Vector3(
-        (i == 0 ? -2.82 : 2.82) + dx * drift,
-        .19 + .45 * i,
-        -1 + dz * drift,
-      );
-      group.rotation = Quaternion.axisAngle(
-        Vector3(0, 1, 0),
-        -math.atan2(dz, dx),
-      );
-      group.scale = Vector3.all(
-        math.min(1.25, speed) * math.cos(drift * math.pi),
-      );
-    }
-  }
-
-  void _terrace(Node roof, Models m) {
-    final stone = _batch(
-      roof,
-      PhysicallyBasedMaterial()..roughnessFactor = .92,
-    );
-    stone.addInstance(_box(0, -2.57, 8, 84, .22, 24), color: _rgb(0x382636));
-    for (var i = -14; i <= 14; i++) {
-      for (var j = -2; j <= 6; j++) {
-        stone.addInstance(
-          _box(i * 1.55, -2.435, j * 1.55, 1.528, .07, 1.528),
-          color: _rgb((i + j).isEven ? 0x655167 : 0x584a61),
-        );
+      for (final z in [-76.0, -19.0, 26.0, 57.0, 81.0]) {
+        _lamp(x + (z == 81 ? -1 : 1) * 9.85, z, z == 81 ? 1 : -1);
+        if (z != 81 || x != 0) _palm(x - 10.6, z + 3);
       }
-    }
-    stone.addInstance(
-      _box(0, -1.9, -3.55, 84, 1.16, .34),
-      color: _rgb(0x935266),
-    );
-    stone.addInstance(
-      _box(0, -1.27, -3.55, 84, .1, .44),
-      color: _rgb(0xd47d50),
-    );
-    stone.addInstance(
-      _box(0, -1.43, -3.37, 84, .04, .05),
-      color: _rgb(0xf3ad5a),
-    );
-    for (var i = -15; i <= 15; i++) {
-      for (final (size, z, color) in [
-        (.43, -3.37, 0xbe7254),
-        (.32, -3.35, 0x60333e),
-      ]) {
-        stone.addInstance(
-          Matrix4.translationValues(i * 1.1, -1.92, z)
-            ..rotateZ(math.pi / 4)
-            ..scaleByDouble(size, size, .025, 1),
-          color: _rgb(color),
-        );
-      }
-    }
-    for (final side in [-1, 1]) {
-      roof.add(m.planter(side, 5.15));
-    }
-  }
-
-  // Vertex colors on two curved shells let the sky cross-fade without
-  // rebaking a cubemap. Orthographic rays all have the same direction.
-  void _dome() {
-    void shell(List<int> stops, double z, UnlitMaterial material) {
-      final builder = GeometryBuilder();
-      const ys = [-7.0, -2.4, -.6, 1.9, 4.8, 7.0];
-      for (var row = 0; row < ys.length; row++) {
-        builder.color(_rgb(stops[row]));
-        for (var i = -12; i <= 12; i++) {
-          final v = builder.addVertex(
-            Vector3(i * 2, ys[row], z + i * i * .018),
+      for (final z in avenues) {
+        if (x == 0 && z == 0) continue;
+        for (var k = -4; k <= 4; k++) {
+          _paint.piece(
+            0xb2b8bd,
+            x + k * 1.9,
+            .004,
+            z + (z < 0 ? 11 : -11),
+            .87,
+            .008,
+            2.3,
           );
-          if (i > -12 && row > 0) {
-            builder
-              ..addTriangle(v - 26, v - 25, v)
-              ..addTriangle(v - 26, v, v - 1);
+        }
+      }
+    }
+    for (final z in avenues) {
+      for (var x = -90.0; x <= 90; x += 6) {
+        if (x.abs() < 14) continue;
+        _paint.piece(0xffe7ac, x, .004, z, 3, .008, .18);
+        for (final s in [-1, 1]) {
+          _paint.piece(0xffcc51, x, .004, z + s * 9.2, 6, .008, .15);
+        }
+      }
+      for (final x in [-77.0, -41.0, 28.0, 66.0]) {
+        _lamp(x, z - 9.8, 0);
+        _palm(x + 6, z + 10.4);
+      }
+    }
+    final island = CylinderGeometry(
+      topRadius: 3.76,
+      bottomRadius: 3.85,
+      height: .84,
+    );
+    _root.add(
+      Node(
+          mesh: Mesh(
+            island,
+            PhysicallyBasedMaterial()..baseColorFactor = rgb(0x42ac98),
+          ),
+        )
+        ..position = Vector3(0, .39, 0)
+        ..addComponent(Collider(shape: island.collisionShape)),
+    );
+    for (final r in [3.8, 9.0]) {
+      _root.add(
+        Node(
+          mesh: Mesh(
+            RingGeometry(innerRadius: r, outerRadius: r + .13, segments: 64),
+            UnlitMaterial()
+              ..baseColorFactor = rgb(_amber)
+              ..depthLayer = 1,
+          ),
+        )..position = Vector3(0, .011, 0),
+      );
+    }
+    for (var i = 0; i < 32; i++) {
+      final a = i * math.pi / 16;
+      _lit.piece(
+        i.isEven ? _amber : 0x20253c,
+        3.8 * math.sin(a),
+        .54,
+        3.8 * math.cos(a),
+        .74,
+        .31,
+        .16,
+        yaw: a,
+      );
+    }
+    _palm(0, 0);
+  }
+
+  void _lamp(double x, double z, double dx) {
+    final dz = dx == 0 ? 1 : 0;
+    _stone.piece(_pole, x, 3.35, z, .15, 6.7, .15);
+    _stone.piece(_pole, x, .56, z, .34, 1.12, .34);
+    _stone.piece(
+      _pole,
+      x + dx,
+      6.68,
+      z + dz,
+      .2 + dx.abs() * 2,
+      .19,
+      .2 + dz * 2,
+    );
+    _lit.piece(0xffcd76, x + 2 * dx, 6.53, z + 2 * dz, .97, .19, .73, gain: 6);
+    _lit.piece(0xffaa44, x, 1.16, z, .36, .12, .36);
+    _bulbs.add(Vector3(x + 2 * dx, 6.31, z + 2 * dz));
+  }
+
+  void _palm(double x, double z) {
+    final h = 5.55 + _rng.nextDouble() * 2.9;
+    _stone.piece(0xb06844, x, h / 2, z, .43, h, .43);
+    for (var i = 0; i < 9; i++) {
+      final a = i * 2.4, r = i.isEven ? 1.6 : 1.28;
+      _leaves.piece(
+        i.isEven ? 0x238366 : 0x54bd71,
+        x + math.sin(a) * r,
+        h + (i.isEven ? -.29 : .41),
+        z + math.cos(a) * r,
+        .86,
+        .38,
+        r * 2.36,
+        yaw: a,
+        pitch: i.isEven ? .23 : -.38,
+      );
+    }
+    for (var i = 0; i < 6; i++) {
+      _lit.piece(
+        0xffb650,
+        x,
+        h * .65 - i * .42,
+        z,
+        .45,
+        .06,
+        .45,
+        roll: .21,
+        gain: 1.65,
+      );
+    }
+  }
+
+  void _creek(Models models) {
+    _stone.piece(0x10668b, 0, -4.12, -47, 420, .3, 34);
+    for (var i = 0; i < 220; i++) {
+      _lit.piece(
+        i.isEven ? 0x3b80ad : 0x1da4ae,
+        _rng.nextDouble() * 290 - 145,
+        -3.95,
+        -63 + _rng.nextDouble() * 32,
+        1 + _rng.nextDouble() * 4,
+        .02,
+        .09,
+      );
+    }
+    for (final x in streets) {
+      for (final s in [-1, 1]) {
+        _wall(x + s * 10, .54, -47, .44, 1.2, 34);
+        _stone.piece(0x496386, x + s * 10, .28, -47, .49, .56, 34);
+        _lit.piece(_teal, x + s * 10, .99, -47, .21, .1, 34, gain: 2);
+        for (var z = -63.0; z < -30; z += 4) {
+          _stone.piece(0xbbc6ff, x + s * 10, .78, z, .25, .49, .25);
+        }
+        for (final z in [-60.0, -34.0]) {
+          _stone.piece(0xabb3c1, x + s * 9.9, 3, z, .72, 16, 1);
+          _lit.piece(_amber, x + s * 9.9, 11.09, z, 1, .28, 1.13, gain: 3);
+          _stone.piece(0x8592a4, x + s * 5, 10, z, 10, .59, .76);
+          _lit.piece(_teal, x + s * 5, 9.65, z, 10, .09, .77, gain: 2);
+        }
+      }
+    }
+    for (var i = 0; i < 2; i++) {
+      final boat = models.boat();
+      _boats.add(boat);
+      _root.add(boat);
+    }
+  }
+
+  void _shops() {
+    for (final x in [-53.0, 53.0]) {
+      for (final (z, d) in [(50.0, 78.0), (-20.5, 19.0), (-76.5, 25.0)]) {
+        _wall(x, 1, z, 84, 3, d);
+        _stone.piece(0xa78578, x, .03, z, 86, .37, d + 1);
+        for (final s in [-1, 1]) {
+          _lit.piece(0x958687, x + s * 42.96, .13, z, .1, .11, d + .92);
+          for (var k = 0; k < 21; k++) {
+            _stone.piece(
+              k.isEven ? 0xffc247 : 0x272136,
+              x - 40 + k * 4,
+              .16,
+              z + s * (d / 2 + .5),
+              4,
+              .2,
+              .35,
+            );
+          }
+        }
+        final rows = z == 50 ? 4 : 1;
+        for (var ix = 0; ix < 5; ix++) {
+          for (var iz = 0; iz < rows; iz++) {
+            if (ix > 0 && ix < 4 && iz > 0 && iz < rows - 1) continue;
+            final cx = x + (ix - 2) * 16.4,
+                cz = z + (iz - (rows - 1) * .5) * d / rows;
+            final levels = 1 + _rng.nextInt(z == 50 ? 4 : 3);
+            final h = 3.45 + levels * 3.1;
+            final depth = d / rows - 1.2;
+            final shade = [
+              0x905364,
+              0x4d668a,
+              0xca815c,
+              0x635072,
+              0x37717d,
+            ][_rng.nextInt(5)];
+            final sign = [_teal, _amber, 0xf3583f, 0xffcd91][_rng.nextInt(4)];
+            _stone.piece(shade, cx, h / 2, cz, 16, h, depth);
+            _stone.piece(0x36344e, cx, h + .22, cz, 16.35, .44, depth + .36);
+            _stone.piece(shade, cx, h + .95, cz, 7, 1.5, 6);
+            for (final s in [-1, 1]) {
+              void facade(double yaw, double ox, double oz, double width) {
+                void tile(
+                  double u,
+                  double y,
+                  double w,
+                  double ht,
+                  int color, {
+                  double out = .1,
+                  bool glow = false,
+                }) {
+                  (glow ? _lit : _stone).piece(
+                    color,
+                    ox + u * math.cos(yaw) + out * math.sin(yaw),
+                    y,
+                    oz - u * math.sin(yaw) + out * math.cos(yaw),
+                    w,
+                    ht,
+                    .23,
+                    yaw: yaw,
+                    gain: glow ? 1.48 : 1,
+                  );
+                }
+
+                tile(0, 1.58, width - .9, 2.75, 0x202438);
+                tile(0, 3.04, width - .55, .57, sign, out: .42, glow: true);
+                tile(0, 3.45, width, .21, 0xd49e6c, out: .36);
+                for (var k = -2; k <= 2; k++) {
+                  final u = k * width / 5.2;
+                  tile(
+                    u,
+                    1.45,
+                    1.96,
+                    1.69,
+                    k.isEven ? 0xf5a464 : 0x5389ac,
+                    out: .23,
+                    glow: true,
+                  );
+                  tile(u, 1.42, .105, 1.79, 0x35243c, out: .36);
+                  for (var floor = 0; floor < levels; floor++) {
+                    final on = _rng.nextDouble() < .58;
+                    tile(
+                      u,
+                      5 + floor * 3.1,
+                      1.33,
+                      1.47,
+                      on ? 0xffbc73 : 0x1a2541,
+                      glow: on,
+                    );
+                    tile(u, 4.14 + floor * 3.1, 1.87, .18, 0xf5b684, out: .24);
+                  }
+                }
+              }
+
+              if (ix == 0 && s < 0 || ix == 4 && s > 0) {
+                facade(s * math.pi / 2, cx + 8 * s, cz, depth);
+              }
+              if (iz == 0 && s < 0 || iz == rows - 1 && s > 0) {
+                facade(s < 0 ? math.pi : 0, cx, cz + s * depth / 2, 16);
+              }
+            }
           }
         }
       }
-      _sky.add(
-        Node(mesh: Mesh(builder.build(), material))
-          ..shadowCastingMode = ShadowCastingMode.off,
-      );
     }
-
-    shell(
-      [0xffc783, 0xffbe77, 0xe38174, 0x7d5877, 0x373854, 0x262843],
-      -23,
-      UnlitMaterial(),
-    );
-    shell(
-      [0x9a6684, 0x7f7594, 0x3f5376, 0x2a3b5c, 0x222c45, 0x11152a],
-      -22.8,
-      _night,
-    );
-    final rng = math.Random(91);
-    final stars = _batch(
-      _sky,
-      _stars,
-      shape: SphereGeometry(segments: 6, rings: 4),
-    );
-    for (var i = 0; i < 220; i++) {
-      final r = .009 + rng.nextDouble() * .014;
-      stars.addInstance(
-        _box(
-          rng.nextDouble() * 23 - 11.5,
-          rng.nextDouble() * 6 - 1,
-          -20,
-          r,
-          r,
-          r,
-        ),
-      );
-    }
-    final moon = PhysicallyBasedMaterial()
-      ..baseColorFactor = _rgb(0xc28c51)
-      ..emissiveFactor = Vector4(1.48, .95, .42, 1);
-    _sky.add(
-      Node(
-          mesh: Mesh(
-            SphereGeometry(radius: .59, segments: 36, rings: 24),
-            moon,
-          ),
-        )
-        ..position = Vector3(4.52, 1.96, -18)
-        ..shadowCastingMode = ShadowCastingMode.off,
-    );
   }
 
-  void _lights() {
-    final bulbs = _batch(
-      _sky,
-      UnlitMaterial()..baseColorFactor = Vector4(6, 2, .45, 1),
-      shape: SphereGeometry(segments: 12, rings: 8),
-    );
-    final wire = _batch(
-      _sky,
-      UnlitMaterial()..baseColorFactor = _rgb(0x422536),
-    );
-    for (final side in [-1, 1]) {
-      final points = <Vector3>[];
-      for (var i = -7; i <= 9; i++) {
-        final x = i * .68;
-        final p = Vector3(side * (5.9 + x), 3.59 + .119 * x * x, -5);
-        points.add(p);
-        bulbs.addInstance(_box(p.x, p.y - .23, p.z, .068, .092, .068));
-        wire.addInstance(_box(p.x, p.y - .08, p.z, .025, .16, .025));
-      }
-      _sky.add(
-        Node(
-          mesh: Mesh(
-            TubeGeometry(
-              CatmullRomPath(points),
-              radius: .019,
-              radialSegments: 6,
-            ),
-            wire.material,
-          ),
-        )..shadowCastingMode = ShadowCastingMode.off,
+  void _stall() {
+    const x = 10.5, z = 86.0;
+    _wall(x, 1.6, z, 2.4, 3.2, 5.25);
+    _stone.piece(0x098981, x, .72, z, 2.5, 1.44, 5.4);
+    _stone.piece(0xff9d44, x, 1.49, z, 2.85, .14, 5.6);
+    for (final s in [-1, 1]) {
+      _stone.piece(_pole, x - 1, 2.33, z + s * 2.51, .16, 2, .16);
+    }
+    for (var i = -4; i <= 4; i++) {
+      _lit.piece(
+        i.isEven ? 0xe15f20 : 0xffdf93,
+        x - .44,
+        3.34,
+        z + i * .63,
+        3.38,
+        .39,
+        .63,
       );
+    }
+    _lit.piece(0xffdb65, x - 1.16, 2.92, z, .2, .12, 4.92, gain: 4);
+    for (var i = -2; i <= 2; i++) {
+      _lit.piece(0xffac55, x - 1, 1.77, z + i * .58, .33, .44, .33);
     }
   }
 
   void _skyline() {
-    final towers = _batch(_city, _buildings);
-    final windows = _batch(_city, _windows);
-    final crowns = _batch(
-      _city,
-      _buildings,
-      shape: WedgeGeometry(Vector3.all(1)),
-    );
-    final rng = math.Random(229);
-    // Stagger streets and leave a valley behind the landing area.
-    for (var street = 0; street < 3; street++) {
-      final z = -13.0 + 2.45 * street;
-      final color = _rgb([0xab8094, 0x766185, 0x443958][street]);
-      var x = -14.0;
-      while (x < 14) {
-        final width = .43 + rng.nextDouble() * .64;
-        final depth = width * .77;
-        x += width * .56;
-        final height =
-            math.min(1.0, x.abs() / 3.8) * 1.35 +
-            rng.nextDouble() * 1.8 -
-            2.19 -
-            street * .77;
-        final top = height + z * math.tan(Framing.pitch);
-        final base = Matrix4.translationValues(x, top, z)..rotateY(-.39);
-        void block(double w, double h, double d, double y) {
-          towers.addInstance(
-            base.clone()
-              ..translateByDouble(0, y, 0, 1)
-              ..scaleByDouble(w, h, d, 1),
-            color: color,
+    for (var i = 0; i < 66; i++) {
+      final a = i * 2 * math.pi / 66;
+      final r = 184 + _rng.nextDouble() * 32,
+          x = r * math.sin(a),
+          z = r * math.cos(a);
+      final h = 18 + _rng.nextDouble() * 44;
+      final w = 10 + _rng.nextDouble() * 6;
+      _stone.piece(
+        i.isEven ? 0x353554 : 0x304569,
+        x,
+        h / 2 - 1,
+        z,
+        w,
+        h,
+        w,
+        yaw: a,
+      );
+      _lit.piece(
+        i.isEven ? _teal : 0xfb9966,
+        x,
+        h - 1,
+        z,
+        w + .1,
+        .23,
+        w + .1,
+        yaw: a,
+      );
+      for (var row = 0; row < h / 2.6; row++) {
+        for (var col = -2; col <= 2; col++) {
+          if (_rng.nextDouble() > .44) continue;
+          final side = col * w * .18;
+          _lit.piece(
+            _rng.nextBool() ? 0xffb670 : 0x81ddf5,
+            x + side * math.cos(a) - (w / 2 + .12) * math.sin(a),
+            h - row * 2.6 - 2.25,
+            z - side * math.sin(a) - (w / 2 + .12) * math.cos(a),
+            1.16,
+            .74,
+            .24,
+            yaw: a,
           );
         }
-
-        block(width, 7, depth, -3.5);
-        if (width > .89) {
-          crowns.addInstance(
-            base.clone()
-              ..rotateY(math.pi / 2)
-              ..scaleByDouble(depth, .53, width, 1),
-            color: color,
-          );
-        } else if (rng.nextBool()) {
-          block(width * .63, .19, depth * .65, .095);
-          block(.027, .32, .027, .35);
-        }
-        if (street > 0) {
-          for (var row = 0; row < 22; row++) {
-            for (var col = 0; col < 5; col++) {
-              if (rng.nextDouble() > .37) continue;
-              windows.addInstance(
-                base.clone()
-                  ..translateByDouble(
-                    (col - 2) * width * .176,
-                    -.12 - row * .144,
-                    depth / 2 + .009,
-                    1,
-                  )
-                  ..scaleByDouble(width * .089, .043, .012, 1),
-                color: _rgb(rng.nextBool() ? 0xffb967 : 0x92c9e8),
-              );
-            }
-          }
-        }
-        x += width * .56 + .06;
       }
     }
-    // Stepped setbacks and a narrow illuminated spire above downtown.
-    const z = -6.85;
-    final baseY = z * math.tan(Framing.pitch) - 4;
-    for (var tier = 0; tier < 12; tier++) {
-      final width = .88 - tier * .069;
-      final x = -4.65 + tier * .013;
-      final y = baseY + tier * .525;
-      towers.addInstance(
-        _box(x, y + .2625, z, width, .525, width * .82),
-        color: _rgb(0x463958),
-      );
-      for (var floor = 0; floor < 4; floor++) {
-        windows.addInstance(
-          _box(
-            x - .06 * width,
-            y + .06 + floor * .123,
-            z + width * .41 + .009,
-            width * .76,
-            .022,
-            .012,
-          ),
-          color: _rgb(0xffc98e),
+    // Setbacks wrap around the tapering spire, visible from all approaches.
+    for (var i = 0; i < 13; i++) {
+      final w = 22 - i * 1.61, y = i * 9.0, x = -33 + i * .45;
+      _stone.piece(0x47789d, x, y + 4.5, -159, w, 9, w * .85);
+      for (var k = 0; k < 4; k++) {
+        _lit.piece(
+          k == 0 ? 0xffb959 : 0x86bedb,
+          x,
+          y + 1 + k * 2,
+          -159,
+          w + .19,
+          .29,
+          w * .85 + .19,
+          gain: 1.5,
         );
       }
-      windows.addInstance(
-        _box(
-          x + width * .22,
-          y + .2625,
-          z + width * .41 + .013,
-          .017,
-          .525,
-          .018,
-        ),
-        color: _rgb(0xffdea9),
+      _lit.piece(
+        0xffedb6,
+        x + w * .5,
+        y + 4.5,
+        -159 + w * .42,
+        .37,
+        9,
+        .36,
+        gain: 2,
       );
     }
-    towers.addInstance(
-      _box(-4.5, baseY + 6.77, z, .032, .94, .032),
-      color: _rgb(0x432849),
-    );
-    windows.addInstance(
-      _box(-4.5, baseY + 7.25, z, .053, .053, .053),
-      color: Vector4(4, .3, .1, 1),
-    );
+    _lit.piece(0xffd496, -27.6, 128, -159, .65, 22, .65, gain: 3);
+    _lit.piece(0xff3311, -27.6, 139, -159, 1.12, 1.12, 1.12, gain: 6);
+    for (var i = 0; i < 320; i++) {
+      final a = _rng.nextDouble() * 2 * math.pi;
+      _lit.piece(
+        0xffeddb,
+        math.cos(a) * 330,
+        25 + _rng.nextDouble() * 172,
+        math.sin(a) * 330,
+        .43,
+        .43,
+        .43,
+        gain: 2,
+      );
+    }
+  }
+
+  void _jumps() {
+    for (final (x, z, a) in [
+      (-101.0, 49.0, .22),
+      (101.0, 31.0, -.24),
+      (-5.0, 37.0, -.18),
+    ]) {
+      final y = 4.5 * math.sin(a.abs()) - .27;
+      _wall(x, y, z, 6, .54, 9, pitch: a);
+      _stone.piece(0xb95834, x, y, z, 6, .54, 9, pitch: a);
+      for (var k = -3; k <= 3; k += 2) {
+        _lit.piece(
+          _amber,
+          x,
+          y + .28 * math.cos(a) - k * math.sin(a),
+          z + k * math.cos(a) + .28 * math.sin(a),
+          5.8,
+          .032,
+          .42,
+          pitch: a,
+        );
+      }
+    }
+    for (final x in [-106.0, 106.0]) {
+      for (final z in [66.0, 71.0, -17.0]) {
+        for (final s in [-1, 1]) {
+          final pitch = -s * .145;
+          _wall(x, -.027, z + s * .56, 17, .21, 1.16, pitch: pitch);
+          _stone.piece(
+            s < 0 ? _amber : 0x242539,
+            x,
+            -.027,
+            z + s * .56,
+            17,
+            .21,
+            1.16,
+            pitch: pitch,
+          );
+        }
+      }
+    }
+  }
+}
+
+/// A constant-speed rounded block route. Kinematic targets are advanced
+/// before the body's fixedUpdate so Rapier sees the actual lane velocity.
+class Taxi extends Component {
+  Taxi(this.index) : _distance = [63.0, 240.0, 87.0, 285.0][index];
+  final int index;
+  double _distance;
+  Node spawn() {
+    final n = Node()
+      ..addComponent(this)
+      ..addComponent(RigidBody(type: BodyType.kinematic))
+      ..addComponent(box(1.98, 1.39, 4, y: .76));
+    _place(n);
+    return n;
+  }
+
+  @override
+  void fixedUpdate(double fixedDt) {
+    _distance += (10 + index) * fixedDt;
+    _place(node);
+  }
+
+  void _place(Node n) {
+    final cx = index < 2 ? -53.0 : 53.0, cz = index.isEven ? 50.0 : -50.0;
+    const radius = 14.0;
+    // Clockwise, keeping to the right of the center line.
+    final edges = [(42.0, 39.0), (-42.0, 39.0), (-42.0, -39.0), (42.0, -39.0)];
+    const quarter = radius * math.pi / 2;
+    var t = _distance % (4 * (quarter + 81));
+    for (var i = 0; i < 4; i++) {
+      final (x, z) = edges[i];
+      final a = i * math.pi / 2;
+      final side = i.isEven ? 84.0 : 78.0;
+      if (t < quarter + side) {
+        final angle = a + math.min(quarter, t) / radius;
+        final along = math.max(0.0, t - quarter);
+        n
+          ..position = Vector3(
+            cx + x + math.cos(angle) * radius - math.sin(angle) * along,
+            0,
+            cz + z + math.sin(angle) * radius + math.cos(angle) * along,
+          )
+          ..rotation = Quaternion.axisAngle(Vector3(0, 1, 0), math.pi - angle);
+        return;
+      }
+      t -= quarter + side;
+    }
   }
 }

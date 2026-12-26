@@ -1,6 +1,6 @@
 # Credits
 
-Chai Tower is an original game by Ayush Shekhar. Its geometry, materials, skyline, app icon and synthesized sound effects were made for this project. There are no downloaded models, textures, custom fonts or audio clips.
+Chai Express is an original game by Ayush Shekhar. Its geometry, materials, skyline, app icon and synthesized sound effects were made for this project. There are no downloaded models, textures, custom fonts or audio clips.
 
 - [Flutter and Dart](https://flutter.dev/) supply the runners, UI, platform typography, Material icons and web renderer.
 - [flutter_scene 0.25.1](https://pub.dev/packages/flutter_scene/versions/0.25.1) by Brandon DeRosier and contributors provides the scene graph, rendering, physics components, build hooks and official skill recipes. The lighting starts from the stylized preset. The test uses scene3d 0.25.0 directly.
