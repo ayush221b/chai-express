@@ -1,4 +1,4 @@
-# Field notes from Chai Tower
+# Field notes from Chai Tower and Chai Express
 
 All entries use Flutter 3.47.6, Dart 3.13.5, flutter_scene 0.25.1,
 scene3d 0.25.0 and flutter_scene_rapier 0.5.3. Native tests ran on Apple
