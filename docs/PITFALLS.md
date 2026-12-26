@@ -43,3 +43,54 @@ the interpolated poses back. It yields to the event loop for component
 loading and asynchronous collisions. This is a package upgrade risk.
 The idioms and verification skills cover GPU startup, neither describes
 the headless mount seam.
+
+## 4. The installed hook imported an undeclared package
+
+After `dart run flutter_scene:init`, the first `flutter analyze` flagged
+`depend_on_referenced_packages` in hook/build.dart. The generated hook
+imports package:hooks directly, but hooks was only transitive in this
+app. I checked the import and lockfile, added hooks 2.2.0 to pubspec.yaml
+and reran analysis successfully. The idioms skill recommends init but
+didn't mention this lint.
+
+## 5. Space dropped glasses silently in Chrome
+
+Chrome 159.0.8154.113 warned that the AudioContext could not start on page
+load. With flutter_scene_soloud 0.3.0 and flutter_soloud 5.6.1, the context
+stayed suspended through seven keyboard drops. In a scratch browser driver
+I tapped the output with a Web Audio AnalyserNode. It read zero until a
+mouse click, then the context ran and produced nonzero samples. Mounting
+the engine at startup left keyboard-only play dependent on the backend's
+unlock handler. I moved the mount and PCM preload to the first drop or
+sound gesture, still ahead of impact. The audio skill warns that a user
+gesture is required, but doesn't distinguish these two input paths.
+The underlying player also warns about ScriptProcessorNode deprecation.
+
+## 6. A native prebuilt still led to a Cargo build on Apple Silicon
+
+The profile build failed in Rapier's hook with a missing executable for
+`cargo build --release --target x86_64-apple-darwin`. The native tests had
+already worked. Xcode was building a universal app. I compared the target
+in the failure with native_binaries.json and the source fallback in
+hook/build.dart. Only aarch64-apple-darwin has a Mac prebuilt.
+`ONLY_ACTIVE_ARCH = YES` alone still requested Intel in the CLI build.
+The adapter README covers Intel source builds. None of the skills warns
+about the universal target.
+
+## 7. The host CPU name didn't match the Flutter framework slice
+
+Trying `ARCHS = $(NATIVE_ARCH_ACTUAL)` next selected arm64e on the M4.
+Flutter's profile unpack step failed. Its lipo diagnostic listed arm64
+and x86_64 only. The Release.xcconfig used by both Profile and Release now
+maps arm64e to arm64 and preserves arm64 and x86_64. The resulting app
+targets the build host's architecture. None of the skills covers this.
+
+## 8. Pipeline compilation on the first visible native frame
+
+On the first Mac profile launch the console logged eight mid-frame
+pipeline builds, including 212 ms for PhysicallyBasedMaterial on
+CylinderGeometry. The first ScenePass maximum was 315,022 µs, far above
+subsequent windows. I enabled SceneView's warmUp so the actual geometry
+can compile offscreen. The performance skill explicitly covers this and
+warns about driver caches. Later launches can't prove the cold cost went
+away. The work still has to happen at startup.

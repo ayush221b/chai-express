@@ -7,6 +7,7 @@ import 'package:flutter_scene/scene.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vector_math/vector_math.dart';
 
+import 'framing.dart';
 import 'models.dart';
 import 'physics.dart';
 import 'rules.dart';
@@ -26,7 +27,6 @@ class Game extends ChangeNotifier {
     scene.add(sling.tray);
     sling.move(round, 0);
     _events = world.collisions.listen(_contact);
-    unawaited(sound.load(scene.root));
   }
 
   final SharedPreferences? _prefs;
@@ -36,6 +36,7 @@ class Game extends ChangeNotifier {
   final models = Models();
   late final sling = Sling(models);
   final sound = Sound();
+  final gust = ValueNotifier<double>(0);
   final sky = ValueNotifier<Sky>((night: 0, climb: 0));
   late final StreamSubscription<CollisionEvent> _events;
   final _glasses = <int, Glass>{};
@@ -65,6 +66,7 @@ class Game extends ChangeNotifier {
       restart();
       return;
     }
+    unawaited(sound.load(scene.root));
     final id = round.drop();
     if (id == null) return;
     final glass = Glass();
@@ -96,20 +98,20 @@ class Game extends ChangeNotifier {
   }
 
   void toggleSound() {
+    unawaited(sound.load(scene.root));
     sound.toggle();
     notifyListeners();
   }
 
   Camera camera(double aspect) {
-    final zoom = math.min(6.0, _lift * .76);
-    final height = math.max(8.65 + zoom, 7.65 / aspect);
-    final aim = 2.28 + _lift - zoom * .35;
+    final f = Framing(_lift, aspect);
+    final aim = f.aim;
     return OrthographicCamera(
       projection: OrthographicProjection(
-        size: OrthographicSize.height(height),
+        size: OrthographicSize.height(f.height),
         far: 50,
       ),
-      position: Vector3(0, aim + 3.4, 19),
+      position: Vector3(0, aim + Framing.elevation, Framing.distance),
       target: Vector3(0, aim, 0),
     );
   }
@@ -121,6 +123,7 @@ class Game extends ChangeNotifier {
       g.wind = round.wind * (g.node.position.y > _target + .65 ? 1 : .09);
     }
     scene.update(dt);
+    gust.value = (round.wind * 30).round() / 30;
     final samples = _glasses.map((i, g) => MapEntry(i, g.read()));
     for (final id in round.update(dt, samples)) {
       _remove(id);
@@ -158,6 +161,7 @@ class Game extends ChangeNotifier {
     scene.root.removeComponent(world);
     scene.dispose();
     sky.dispose();
+    gust.dispose();
     super.dispose();
   }
 }

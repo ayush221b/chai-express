@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart' show CustomPainter;
+
+import 'framing.dart';
 
 /// The distant layers move much less than the rooftop as the camera climbs.
 class Dubai extends CustomPainter {
@@ -52,7 +55,7 @@ class Dubai extends CustomPainter {
         c.drawLine(p.translate(0, -4), p.translate(0, 4), paint);
       }
     }
-    final moon = Offset(w * .79, 231 - 37 * night + climb * 6);
+    final moon = Offset(w * .812, 255 - 28 * night + math.min(climb, 12.0) * 6);
     final radius = math.min(47.0, w * .071);
     _light(c, moon, radius * 3.7, const Color(0x4effd994));
     _light(c, moon, radius * 1.32, const Color(0x96fff2b0));
@@ -83,7 +86,7 @@ class Dubai extends CustomPainter {
       c.drawPath(cloud, Paint()..color = mix(0x23ffdbc2, 0x1174bbde));
     }
     for (var layer = 0; layer < 3; layer++) {
-      final distance = climb * (3 + layer * 2);
+      final distance = math.min(climb, 12.0) * (3 + layer * 2);
       final shade = [
         mix(0xffb76771, 0xff29426b),
         mix(0xff774765, 0xff1c3055),
@@ -95,14 +98,24 @@ class Dubai extends CustomPainter {
         final edge = ((x - w * .5).abs() / (w * .5)).clamp(0, 1);
         final y =
             493 + 52 * layer + distance - rand.nextDouble() * (83 + edge * 160);
-        _building(c, rand, x, y, b, shade, layer);
+        _building(c, math.Random(rand.nextInt(100000)), x, y, b, shade, layer);
         x += b + rand.nextDouble() * 10;
       }
-      if (layer == 1) _spire(c, w * .198, climb * 4);
+      if (layer == 1) _spire(c, w * .198, math.min(climb, 12.0) * 4);
     }
-    final wall = 595 + climb * 49;
-    if (wall < 800) _wall(c, w, wall);
-    _festoon(c, w, climb * 9);
+    final frame = Framing(climb, size.aspectRatio);
+    final unit = 800 / frame.height;
+    final wall = 800 * frame.project(-1.95, -1.5) - unit * 1.82;
+
+    if (wall < 800) {
+      c.save();
+      c.translate(0, wall);
+      c.scale(1, unit / 92);
+      _wall(c, w, 0);
+      c.restore();
+      _shadows(c, w, frame);
+    }
+    _festoon(c, w, math.min(climb * 4, 26.0));
   }
 
   void _light(Canvas c, Offset p, double radius, Color color) {
@@ -208,6 +221,24 @@ class Dubai extends CustomPainter {
     c.restore();
   }
 
+  void _shadows(Canvas c, double w, Framing frame) {
+    final scale = 800 / frame.height;
+    void shade(double x, double y, double z, double spread) {
+      c.save();
+      c.translate(w * .5 + x * scale, 800 * frame.project(y, z));
+      c.scale(scale * spread, scale * spread * .21);
+      _light(c, Offset.zero, 1, const Color(0xc3111027));
+      c.restore();
+    }
+
+    for (final s in [-1, 1]) {
+      shade(4.76 * s, -1.95, -1.5, 1.02);
+      shade(1.59 * s, -2.4, .84, .54);
+      shade(1.59 * s, -2.4, -.84, .54);
+    }
+    shade(0, -2.4, 0, 2.54);
+  }
+
   void _wall(Canvas c, double w, double y) {
     final paint = Paint();
     void strip(double dy, double h, int color) =>
@@ -232,7 +263,7 @@ class Dubai extends CustomPainter {
       c.restore();
     }
     strip(96, 7, 0xff49293c);
-    strip(103, 150, 0xff452b45);
+    strip(103, 900, 0xff452b45);
     for (double x = -w; x < 2 * w; x += 140) {
       c.drawLine(
         Offset(x, y + 103),
@@ -253,7 +284,7 @@ class Dubai extends CustomPainter {
         c.translate(w, 0);
         c.scale(-1, 1);
       }
-      final length = math.min(w * .39, 590.0);
+      final length = math.min(w * .35, 550.0);
       final p = Paint()
         ..color = const Color(0xff2c2033)
         ..style = PaintingStyle.stroke
@@ -285,6 +316,44 @@ class Dubai extends CustomPainter {
         );
       }
       c.restore();
+    }
+  }
+}
+
+/// Trails point downwind and lengthen as the lateral force grows.
+class Gust extends CustomPainter {
+  Gust(this.wind) : super(repaint: wind);
+  final ValueListenable<double> wind;
+  @override
+  bool shouldRepaint(Gust old) => old.wind != wind;
+  @override
+  void paint(Canvas c, Size size) {
+    if (wind.value.abs() < .06) return;
+    final unit = math.min(size.width / 760, size.height / 800);
+    final strength = math.min(wind.value.abs(), 1.6);
+    c.translate(size.width * .5, size.height * .4);
+    c.scale(unit * wind.value.sign, unit);
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2;
+    for (final (x, y, width) in [
+      (-185.0, 6.0, 77.0),
+      (169.0, 36.0, 66.0),
+      (-217.0, -12.0, 54.0),
+      (187.0, 22.0, 88.0),
+    ]) {
+      final end = Offset(x + strength * 36, y);
+      final start = end.translate(-width * strength, 0);
+      final color = const Color(0xffffefc3)
+          .withValues(alpha: math.min(.72, strength));
+      stroke.shader = Gradient.linear(start, end, [color.withAlpha(0), color]);
+      c.drawPath(
+        Path()
+          ..moveTo(start.dx, start.dy)
+          ..quadraticBezierTo(x, y + 5, end.dx, end.dy),
+        stroke,
+      );
     }
   }
 }

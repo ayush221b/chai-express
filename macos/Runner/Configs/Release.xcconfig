@@ -1,2 +1,8 @@
 #include "../../Flutter/Flutter-Release.xcconfig"
 #include "Warnings.xcconfig"
+
+// Build for this Mac. Rapier ships an Apple Silicon binary only.
+CHAI_ARCH_arm64e = arm64
+CHAI_ARCH_arm64 = arm64
+CHAI_ARCH_x86_64 = x86_64
+ARCHS = $(CHAI_ARCH_$(NATIVE_ARCH_ACTUAL))

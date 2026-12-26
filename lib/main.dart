@@ -122,9 +122,11 @@ class _RooftopState extends State<Rooftop> {
                       CustomPaint(painter: Dubai(s.night, s.climb)),
                 ),
               ),
+              RepaintBoundary(child: CustomPaint(painter: Gust(g.gust))),
               IgnorePointer(
                 child: SceneView(
                   g.scene,
+                  warmUp: true,
                   cameraBuilder: (_) => g.camera(box.biggest.aspectRatio),
                   pixelRatio: math.min(
                     1.5,

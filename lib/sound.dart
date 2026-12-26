@@ -65,7 +65,12 @@ class Sound {
   bool _disposed = false;
   AudioVoice? _loop;
 
+  bool _started = false;
+
+  // Create the web AudioContext inside the first drop or sound gesture.
   Future<void> load(Node root) async {
+    if (_started) return;
+    _started = true;
     root.addComponent(engine);
     try {
       final glass = await engine.loadClipFromBytes('clink.wav', clink());
@@ -113,6 +118,6 @@ class Sound {
     _disposed = true;
     _wind?.dispose();
     _glass?.dispose();
-    engine.node.removeComponent(engine);
+    if (_started) engine.node.removeComponent(engine);
   }
 }
