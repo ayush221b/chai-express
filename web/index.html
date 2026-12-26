@@ -19,6 +19,13 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Deliver hot chai across Dubai before it goes cold.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d172b">
+  <meta property="og:title" content="Chai Express">
+  <meta property="og:description" content="Deliver hot chai across Dubai before it goes cold.">
+  <meta property="og:image" content="https://ayushshekhar.com/play/chai-express/preview.png">
+  <meta property="og:url" content="https://ayushshekhar.com/play/chai-express/">
+  <meta name="twitter:card" content="summary_large_image">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -32,16 +39,29 @@
   <title>Chai Express</title>
   <link rel="manifest" href="manifest.json">
 </head>
-<body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="assets/packages/flutter_soloud/web/init_soloud.js" defer></script>
-  <script src="flutter_bootstrap.js" defer></script>
+<body style="margin: 0; background: #0d172b;">
+  <p id="status" style="position: fixed; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; color: #fff9ee; font: 600 18px/1.5 system-ui, sans-serif;">Loading Dubai…</p>
+  <script>
+    const status = document.getElementById('status');
+    if (!document.createElement('canvas').getContext('webgl2')) {
+      status.textContent = "This browser can't show the game's 3D city. Try it in Chrome.";
+    } else {
+      window.addEventListener('flutter-first-frame', () => status.remove());
+      // If the game fails to start, say so instead of loading forever.
+      const failed = () => {
+        if (status.isConnected) {
+          status.textContent = 'Couldn’t load the game. Check your connection, then reload the page.';
+        }
+      };
+      window.addEventListener('error', failed);
+      window.addEventListener('unhandledrejection', failed);
+      for (const src of ['assets/packages/flutter_soloud/web/init_soloud.js', 'flutter_bootstrap.js']) {
+        const script = document.createElement('script');
+        script.src = src;
+        script.async = false;
+        document.body.append(script);
+      }
+    }
+  </script>
 </body>
 </html>

@@ -135,7 +135,7 @@ class _StreetState extends State<Street> {
                     TextButton(onPressed: load, child: const Text('Try again')),
                   ],
                 )
-              : const CircularProgressIndicator(color: gold),
+              : const _Notice('Loading Dubai…'),
         ),
       );
     }
@@ -149,6 +149,13 @@ class _StreetState extends State<Street> {
                 child: SceneView(
                   g.scene,
                   warmUp: true,
+                  // Keep the loading line up until the shaders are compiled
+                  // and the city is actually drawn.
+                  loadingBuilder: (_, _) => const _Notice('Loading Dubai…'),
+                  errorBuilder: (_, _, _) => const _Notice(
+                    'Couldn’t load the city. Check your connection, then '
+                    'reload the page.',
+                  ),
                   cameraBuilder: (_) => g.chase.camera(box.biggest.aspectRatio),
                   pixelRatio: math.min(
                     1.5,
@@ -169,4 +176,28 @@ class _StreetState extends State<Street> {
       ),
     );
   }
+}
+
+/// A line of text in the middle of the screen while the city loads, matching
+/// the loading line in `web/index.html`.
+class _Notice extends StatelessWidget {
+  const _Notice(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: Color(0xfffff9ee),
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+  );
 }
