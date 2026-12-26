@@ -2,6 +2,8 @@
 
 Drive a little open-backed van through Dubai after dark. You have three minutes to take hot chai across the Creek, dodge taxis and get back to the stall. The six glasses ride loose. A handbrake turn can save a few seconds and cost you the whole tray.
 
+**[Play it in your browser](https://ayushshekhar.com/play/chai-express/)**, on a computer or a phone.
+
 ![Six glasses on the way to Creek Café](docs/screenshots/web-city.png)
 
 [Watch 15 seconds of driving with sound](docs/screenshots/drive.mp4) · [Handbrake turn](docs/screenshots/mac-turn.png) · [Delivery](docs/screenshots/web-delivery.png) · [Final score](docs/screenshots/web-over.png)
