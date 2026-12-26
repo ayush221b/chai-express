@@ -1,3 +1,4 @@
+import 'package:chai_tower/framing.dart';
 import 'package:chai_tower/rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -56,6 +57,54 @@ void main() {
     expect(game.drop(), isNull);
     expect(Round().phase, Phase.ready);
     expect(Round().lives, 3);
+  });
+
+  test(
+    'night and the record survive a collapse, but wind follows live height',
+    () {
+      final game = Round();
+      final samples = <int, Reading>{};
+      for (var i = 0; i < 8; i++) {
+        samples[game.drop()!] = Reading(0, i + .5, 1, 0, 0);
+        game.update(2, samples);
+        expect(game.score, i + 1);
+        expect(game.night, inInclusiveRange(0, 1));
+      }
+      expect(game.night, 1);
+      expect(
+        game.update(.02, {for (final i in samples.keys) i: spill}),
+        hasLength(8),
+      );
+      expect(game.lives, 0);
+      expect(game.wind, 0);
+      expect(game.night, 1);
+      expect(game.score, 8);
+      expect(game.stack, 0);
+    },
+  );
+
+  test('a rocking support delays the whole column', () {
+    final game = Round();
+    game.drop();
+    game.update(2, {0: base});
+    game.drop();
+    game.update(.5, {0: const Reading(0, .5, 1, 0, .3), 1: top});
+    expect(game.score, 1);
+    game.update(.1, {0: base, 1: top});
+    expect(game.score, 1);
+    game.update(.3, {0: base, 1: top});
+    expect(game.score, 2);
+  });
+
+  test('the loaded tray and stack top fit the rising camera', () {
+    for (final aspect in [.42, 1.0, 1.6, 2.2]) {
+      for (final lift in [0.0, 3.0, 7.0, 12.0, 35.0]) {
+        final f = Framing(lift, aspect);
+        expect(f.project(lift + 5.85, 0), greaterThan(0));
+        expect(f.project(lift, 0), lessThan(1));
+        expect(aspect * f.height, greaterThan(2 * (Round().trayX + .8)));
+      }
+    }
   });
 
   test('wind grows with height, reverses and is bounded', () {
