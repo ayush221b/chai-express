@@ -123,8 +123,9 @@ class Sound {
 
   void play(Effect effect, [double volume = .75]) {
     final clip = _clips[effect];
-    if (!_disposed && !muted && clip != null)
+    if (!_disposed && !muted && clip != null) {
       engine.playOneShot(clip, volume: volume);
+    }
   }
 
   void drive(double speed, bool running) {
