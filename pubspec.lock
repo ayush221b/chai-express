@@ -462,7 +462,7 @@ packages:
     source: hosted
     version: "0.5.0"
   scene3d:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: scene3d
       sha256: "358a720aad3960eabe18959f3185249ab458078c68b737e1f686c12c1ede4fb8"
