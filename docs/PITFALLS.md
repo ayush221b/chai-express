@@ -209,3 +209,14 @@ gesture (entry 5). In the repeat native run the first input gap was gone.
 This isolates the timing, not the exact cost of each part of startup.
 The audio skill recommends preloading and mentions browser gestures. The
 performance skill covers separating stalls from pass means.
+
+## 18. A background block cut across the northwest intersection
+
+In the last seconds of the first Chrome recording the van disappeared
+inside a dark building. The skyline used a circular scatter with centers
+as close as 139 m, outside both street extents but inside the diagonal
+of the rectangular district. The corner at (117, 111) is 161.3 m from
+the origin. The inner ring now starts at 176 m, leaving space for the
+5.1 m half-depth and the chase camera. I also moved the outer ring back
+to avoid overlap. The procedural skill covers spacing and the verification
+skill calls for inspecting motion. Neither gives this layout calculation.

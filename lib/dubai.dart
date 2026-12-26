@@ -509,7 +509,9 @@ class Dubai {
     _stone.piece(0x1e2c47, 0, -5.4, 0, 760, 1, 760);
     for (var i = 0; i < 120; i++) {
       final a = math.pi * i / 60;
-      final r = 153 + 14 * math.sin(i * 27.0);
+      // The farthest barrier corner is 161.3 m from the center. Leave
+      // room for each block’s half-depth and the extended chase arm.
+      final r = 183 + 7 * math.sin(i * 27.0);
       final x = math.sin(a) * r, z = math.cos(a) * r;
       final h = 6 + (i * 7 % 13).toDouble();
       _stone.piece(0x263857, x, h / 2 - 5, z, 7.3, h, 10, yaw: a);
@@ -526,7 +528,7 @@ class Dubai {
     }
     for (var i = 0; i < 66; i++) {
       final a = i * 2 * math.pi / 66;
-      final r = 184 + _rng.nextDouble() * 32,
+      final r = 205 + _rng.nextDouble() * 32,
           x = r * math.sin(a),
           z = r * math.cos(a);
       final h = 18 + _rng.nextDouble() * 44;
