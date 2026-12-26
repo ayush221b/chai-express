@@ -81,7 +81,25 @@ class Effects {
   var _next = 0;
   double _puffTime = 0;
 
+  final _confetti = <Node>[];
+  double _celebration = 1;
+  void celebrate() => _celebration = 0;
+
   Effects(Scene scene) {
+    final paper = CuboidGeometry(Vector3(.074, .17, .025));
+    for (final color in [
+      Vector4(2, .97, .08, 1),
+      Vector4(.04, 1.46, 1.25, 1),
+    ]) {
+      final material = UnlitMaterial()..baseColorFactor = color;
+      for (var i = 0; i < 18; i++) {
+        final n = Node(mesh: Mesh(paper, material))
+          ..visible = false
+          ..shadowCastingMode = ShadowCastingMode.off;
+        scene.add(n);
+        _confetti.add(n);
+      }
+    }
     scene.add(marker);
     scene.add(_shadow);
     marker.add(
@@ -134,6 +152,23 @@ class Effects {
         Vector3(0, 1, 0),
         math.atan2(-f.x, -f.z),
       );
+    if (_celebration < 1) {
+      _celebration = math.min(1, _celebration + dt * .86);
+      final u = _celebration;
+      for (final (i, n) in _confetti.indexed) {
+        final side = i.isEven ? 1 : -1;
+        final offset = Vector3(
+          side * (.85 + (1 + i % 7) * .57 * u),
+          .36 + (8 + i % 5) * u - 10 * u * u,
+          1.31 + math.sin(i * 7) * u,
+        );
+        n
+          ..visible = u < 1
+          ..position = van.node.globalTransform.transformed3(offset)
+          ..rotation = Quaternion.euler(u * 8, i + u * 6, u * 11 + i)
+          ..scale = Vector3.all(math.min(1, 4 * (1 - u)));
+      }
+    }
     final target = run.target;
     marker.position = Vector3(target.x, 0, target.z);
     _color.baseColorFactor = run.loaded

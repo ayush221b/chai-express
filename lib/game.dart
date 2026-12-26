@@ -47,7 +47,8 @@ class Game extends ChangeNotifier {
   int get distance => run.distance(position.x, position.z).round();
   double get direction =>
       math.atan2(run.target.x - position.x, position.z - run.target.z) +
-      chase.yaw;
+      chase.yaw +
+      (van.buttons.contains(Control.look) ? math.pi : 0);
 
   void _contact(CollisionEvent e) {
     if (e is! CollisionBegan) return;
@@ -183,6 +184,7 @@ class Game extends ChangeNotifier {
           _load();
         case Event.delivered:
           _unload();
+          effects.celebrate();
           sound.play(Effect.delivery);
           if (run.score > best) {
             best = run.score;

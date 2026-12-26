@@ -613,11 +613,11 @@ class Dubai {
 
   void _jumps() {
     for (final (x, z, a) in [
-      (-106.0, 49.0, .22),
+      (-106.0, 49.0, .32),
       (106.0, 31.0, -.24),
-      (0.0, 37.0, -.18),
+      (0.0, 37.0, .18),
     ]) {
-      final y = 4.5 * math.sin(a.abs()) - .27;
+      final y = rampHeight(a);
       _wall(x, y, z, 6, .54, 9, pitch: a);
       _stone.piece(0xb95834, x, y, z, 6, .54, 9, pitch: a);
       for (var k = -3; k <= 3; k += 2) {

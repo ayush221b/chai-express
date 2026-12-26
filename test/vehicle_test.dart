@@ -104,6 +104,26 @@ void main() {
     expect(track.lost, isEmpty);
     expect(track.glasses.every((g) => g.node.up.y > .95), isTrue);
   });
+  test('ramp launches a loaded van, sheds cargo and lands upright', () async {
+    track.root.add(
+      Node()
+        ..position = Vector3(0, rampHeight(.32), -45)
+        ..rotation = Quaternion.axisAngle(Vector3(1, 0, 0), .32)
+        ..addComponent(box(6, .54, 9)),
+    );
+    await Future<void>.delayed(Duration.zero);
+    track.run(4, {Control.gas});
+    expect(van.travel, everyElement(.86));
+    expect(van.node.position.y, greaterThan(4));
+    track.run(1.65, {Control.gas});
+    expect(track.lost, isNotEmpty);
+    expect(van.node.up.y, greaterThan(.96));
+    expect(van.node.position.y, closeTo(Van.rideHeight, .04));
+    final fallen = track.glasses[track.lost.first];
+    expect(fallen.body.handle, isNotNull);
+    expect(fallen.node.position.distanceTo(van.node.position), greaterThan(5));
+  });
+
   test('hard turn sends real glass bodies out of the tray', () {
     track.run(3, {Control.gas});
     expect(track.lost, isEmpty);

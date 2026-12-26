@@ -252,6 +252,20 @@ class _HudState extends State<Hud> {
                   ),
                 ),
               ),
+            if (controls && !compact)
+              Positioned(
+                right: pad,
+                bottom: pad + 78,
+                child: IconButton.filled(
+                  tooltip: 'Honk',
+                  onPressed: g.horn,
+                  style: IconButton.styleFrom(
+                    backgroundColor: _panel,
+                    foregroundColor: _white,
+                  ),
+                  icon: const Icon(Icons.campaign_rounded),
+                ),
+              ),
             if (controls)
               Positioned(
                 bottom: pad,

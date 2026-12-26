@@ -12,6 +12,9 @@ PhysicsWorld makeWorld() =>
       ..fixedTimestep = 1 / 120
       ..maxSubsteps = 12;
 
+// Put the leading edge of a 9 m long, 54 cm thick ramp just below grade.
+double rampHeight(double pitch) => 4.5 * math.sin(pitch.abs()) - .27;
+
 Collider box(
   double w,
   double h,
