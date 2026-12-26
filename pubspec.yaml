@@ -9,6 +9,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_scene: 0.25.1
+  hooks: ^2.2.0
   flutter_scene_rapier: 0.5.3
   flutter_scene_soloud: ^0.3.0
   shared_preferences: ^2.5.6
